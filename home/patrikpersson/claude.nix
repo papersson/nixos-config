@@ -152,6 +152,21 @@ in
           ];
         }
       ];
+      # Rex program resume (OSC 7577): tells the Rex server how to start this
+      # session again (`claude --resume <id>`), so a Rex server restart brings
+      # it back in its pane. The same hook `rex skill setup` installs; no
+      # matcher, so it also reports after /clear, /compact and --resume.
+      hooks.SessionStart = [
+        {
+          hooks = [
+            {
+              type = "command";
+              command = "/bin/sh -c 'rex __internal session-start --agent claude 2>/dev/null || true'";
+              timeout = 5;
+            }
+          ];
+        }
+      ];
       # Fullscreen TUI — preferred regardless of host.
       tui = "fullscreen";
     };
