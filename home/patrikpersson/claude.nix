@@ -25,6 +25,7 @@ let
     "prose"
     "walk-me-through"
     "polish-ui"
+    "dare"
   ];
 in
 {
