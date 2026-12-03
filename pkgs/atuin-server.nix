@@ -17,7 +17,7 @@ stdenvNoCC.mkDerivation {
 
   src = fetchurl {
     url = "https://github.com/atuinsh/atuin/releases/download/v${atuin.version}/atuin-server-x86_64-unknown-linux-musl.tar.gz";
-    hash = "sha256-Ggud+xlHhTtn0CYTXXjmVUsnVRgJ5wFRJQKWb/XpT44=";
+    hash = "sha256-LaiSdTq2v32h5+n6JXoWNiUZYVB/dnU/ecXMrVL7DAE=";
   };
 
   dontStrip = true;
