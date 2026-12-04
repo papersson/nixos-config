@@ -192,11 +192,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796260483,
-        "narHash": "sha256-Ixh/jfnWMy0d9nm2plXFb87EhFs5leX2hdBF8NiMVPM=",
+        "lastModified": 1796324476,
+        "narHash": "sha256-gOhfV/cttHbSAfHn+LRhYUX1FF5BD87TSJNYjFG6XGI=",
         "owner": "ryoppippi",
         "repo": "nix-claude-code",
-        "rev": "79cbfc4aaf5abec15ef3e60be0632772f51d1fbf",
+        "rev": "33eef134b7d97d353818f8c83ccf2ad04c1246e0",
         "type": "github"
       },
       "original": {
@@ -382,11 +382,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795980275,
-        "narHash": "sha256-k+WhWlJesl/ZIiHbwdN9RIYIqZLHInwFMFpWbwlK3W4=",
+        "lastModified": 1796272671,
+        "narHash": "sha256-Xj7rPzp1j+lOlcOuV/3GlXYD9AVl9+y+FDm3d5HSqOQ=",
         "owner": "papersson",
         "repo": "papershop",
-        "rev": "a7d707c206607b64ea354f47a314401a17353ac8",
+        "rev": "43e8535f9a67c7bb39b7bf7aaf0ff74d9d0a34c9",
         "type": "github"
       },
       "original": {
