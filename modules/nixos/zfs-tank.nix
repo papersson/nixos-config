@@ -67,6 +67,7 @@
     "/tank/jellyfin/config" = { device = "tank/jellyfin/config"; fsType = "zfs"; };
     "/tank/jellyfin/cache"  = { device = "tank/jellyfin/cache";  fsType = "zfs"; };
     "/tank/archive"         = { device = "tank/archive";         fsType = "zfs"; };
+    "/tank/nix-build"       = { device = "tank/nix-build";       fsType = "zfs"; };
   };
 
   # `tank/archive` is the main copy of cold project media pushed from the
@@ -74,6 +75,10 @@
   # tool writes over SSH as the user, so the mount root belongs to the user.
   systemd.tmpfiles.rules = [
     "d /tank/archive 0750 patrikpersson users -"
+    # Nix build scratch (nix.settings.build-dir in hosts/z840/cache.nix).
+    # Root-owned like Nix's own build dirs; the daemon creates one private
+    # subdirectory per build and removes it afterwards.
+    "d /tank/nix-build 0755 root root -"
   ];
 
   # Monthly scrubs catch silent bit-rot before it becomes data loss.
@@ -89,6 +94,7 @@
   #   corruption from above. Weekly cadence also sweeps up in-progress torrents,
   #   which is cheap and self-pruning at 4 weeks.
   # - tank/jellyfin/cache: not snapshotted (regenerable).
+  # - tank/nix-build: not snapshotted (Nix build scratch, emptied after each build).
   # - tank/archive: the laptop copy is deleted once an archive is verified, so
   #   snapshots are the only undo for a bad delete or overwrite here. Hourly
   #   for a fresh archive, months of tail; cheap because archives rarely change.

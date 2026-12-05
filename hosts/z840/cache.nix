@@ -53,8 +53,32 @@ in
 
   # Keep build inputs and outputs of rooted paths alive, so a GC doesn't throw
   # away the dependency graph nixbot reuses between runs.
+  #
+  # The store lives on the 468G boot NVMe, which also holds / and /home, so
+  # it can't grow unbounded: when free space drops under min-free during a
+  # build, Nix collects garbage until max-free is free; a weekly GC drops
+  # paths unreferenced for two weeks (nixbot rebuilds anything it still
+  # needs, and keep-outputs above protects whatever it has rooted).
   nix.settings = {
     keep-outputs = true;
     keep-derivations = true;
+    min-free = 50 * 1024 * 1024 * 1024; # 50 GiB
+    max-free = 150 * 1024 * 1024 * 1024; # 150 GiB
+    auto-optimise-store = true;
+    # Build scratch goes to tank, not the boot disk's /tmp: a big build's
+    # unpacked sources and intermediates can be tens of GB. The dataset
+    # (tank/nix-build, sync=disabled, no snapshots) is mounted by
+    # modules/nixos/zfs-tank.nix.
+    build-dir = "/tank/nix-build";
   };
+
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
+  };
+
+  # Wants, not Requires: if tank fails to import, the daemon still starts
+  # (builds then land in the empty mountpoint on /) so z840 can be rebuilt.
+  systemd.services.nix-daemon.unitConfig.WantsMountsFor = [ "/tank/nix-build" ];
 }

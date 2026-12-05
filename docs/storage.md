@@ -93,6 +93,10 @@ Datasets (`zfs list -r tank`):
   written over SSH (recordsize=128K; hourly/daily/weekly/monthly
   snapshots, because the laptop copy is gone once an archive verifies).
   No quota yet; add one when it nears media's size.
+- `tank/nix-build` — Nix build scratch (`nix.settings.build-dir`), so big
+  builds don't fill the boot NVMe's `/tmp`. Created with
+  `zfs create -o mountpoint=legacy -o sync=disabled tank/nix-build`
+  (scratch, so losing in-flight writes on a crash is fine). Not snapshotted.
 
 > **Gotcha — new dataset + its consumer in one rebuild.** If you `zfs
 > create` a dataset and enable a service that writes to it in the *same*
