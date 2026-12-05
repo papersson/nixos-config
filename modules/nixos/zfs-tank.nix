@@ -68,6 +68,7 @@
     "/tank/jellyfin/cache"  = { device = "tank/jellyfin/cache";  fsType = "zfs"; };
     "/tank/archive"         = { device = "tank/archive";         fsType = "zfs"; };
     "/tank/nix-build"       = { device = "tank/nix-build";       fsType = "zfs"; };
+    "/tank/studio"          = { device = "tank/studio";          fsType = "zfs"; };
   };
 
   # `tank/archive` is the main copy of cold project media pushed from the
@@ -79,6 +80,9 @@
     # Root-owned like Nix's own build dirs; the daemon creates one private
     # subdirectory per build and removes it afterwards.
     "d /tank/nix-build 0755 root root -"
+    # Regenerable film-tool output (build working copies, render scratch),
+    # written by the user's agent sessions; keeps it off the boot NVMe.
+    "d /tank/studio 0750 patrikpersson users -"
   ];
 
   # Monthly scrubs catch silent bit-rot before it becomes data loss.
@@ -95,6 +99,7 @@
   #   which is cheap and self-pruning at 4 weeks.
   # - tank/jellyfin/cache: not snapshotted (regenerable).
   # - tank/nix-build: not snapshotted (Nix build scratch, emptied after each build).
+  # - tank/studio: not snapshotted (regenerable film builds and render scratch).
   # - tank/archive: the laptop copy is deleted once an archive is verified, so
   #   snapshots are the only undo for a bad delete or overwrite here. Hourly
   #   for a fresh archive, months of tail; cheap because archives rarely change.

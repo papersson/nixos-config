@@ -97,6 +97,13 @@ Datasets (`zfs list -r tank`):
   builds don't fill the boot NVMe's `/tmp`. Created with
   `zfs create -o mountpoint=legacy -o sync=disabled tank/nix-build`
   (scratch, so losing in-flight writes on a crash is fine). Not snapshotted.
+- `tank/studio` — regenerable output of the Studio and film-tool work:
+  per-run working copies, build folders and render scratch that used to
+  fill the boot NVMe under `~/drafts/studio-rewrite` and `~/studio`. Owned
+  by `patrikpersson` (tmpfiles rule). Created with
+  `zfs create -o mountpoint=legacy tank/studio` (lz4 and 128K inherited).
+  Not snapshotted: everything here can be built again. Sources, scripts
+  and hand-written files stay in the home directory.
 
 > **Gotcha — new dataset + its consumer in one rebuild.** If you `zfs
 > create` a dataset and enable a service that writes to it in the *same*
