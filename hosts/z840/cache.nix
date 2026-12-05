@@ -56,9 +56,10 @@ in
   #
   # The store lives on the 468G boot NVMe, which also holds / and /home, so
   # it can't grow unbounded: when free space drops under min-free during a
-  # build, Nix collects garbage until max-free is free; a weekly GC drops
-  # paths unreferenced for two weeks (nixbot rebuilds anything it still
-  # needs, and keep-outputs above protects whatever it has rooted).
+  # build, Nix collects garbage until max-free is free. The weekly GC is
+  # programs.nh.clean in default.nix (nixbot rebuilds anything it still
+  # needs, and keep-outputs above protects whatever it has rooted); don't
+  # also enable nix.gc.automatic, the two conflict.
   nix.settings = {
     keep-outputs = true;
     keep-derivations = true;
@@ -70,12 +71,6 @@ in
     # (tank/nix-build, sync=disabled, no snapshots) is mounted by
     # modules/nixos/zfs-tank.nix.
     build-dir = "/tank/nix-build";
-  };
-
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than 14d";
   };
 
   # Wants, not Requires: if tank fails to import, the daemon still starts
