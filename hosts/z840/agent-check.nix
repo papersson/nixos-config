@@ -19,6 +19,12 @@
 #
 # See `usage` below and docs/ci.md for the full syntax.
 #
+# It can also restart a failed nixbot build of papersson/apps, as the web
+# UI's Rebuild button does, so a build that went red only because a test
+# timed out on a busy z840 needs no one at the UI:
+#
+#   ssh -p 2222 agent-check@z840 'rebuild 483'
+#
 # And it drives the Android emulator (hosts/z840/android.nix): `android
 # <verb>` runs android-ctl as the android user, and the one TCP forward port
 # 2222 allows, to 10.231.0.2:9333, is Chrome for Android's DevTools protocol:
@@ -45,6 +51,7 @@ let
            log runs                  the 30 latest effect runs, with run ids
            log run <id>              log of effect run <id> (e.g. a scheduled one)
            add --all to a log command for the whole log, not the last 2000 lines
+           rebuild <build>           restart failed or cancelled build <build> of papersson/apps
            android <verb> [args]     drive the Android emulator (android help)
            -N -L 9222:10.231.0.2:9333 forward Chrome for Android's DevTools protocol'';
 
@@ -195,6 +202,93 @@ let
     '';
   };
 
+  # How many times agents may restart one build. A build that is still red
+  # after that is not a busy machine, and needs someone to read its log.
+  maxRebuilds = 3;
+
+  # Restarts one nixbot build of papersson/apps through nixbot's own HTTP
+  # API (POST .../builds/<n>/restart, what the UI's Rebuild button and
+  # `nbo build restart` call), as user nixbot, through the sudo rule below.
+  # The API wants a bearer token, and nixbot stores tokens only as SHA-256
+  # hashes in its database, so each call mints a token of its own: a row in
+  # api_tokens for the instance admin that expires in two minutes and is
+  # deleted as soon as the call returns. No token exists at rest, none is
+  # on a command line (curl reads the header from a 0600 file), and the
+  # only request it makes is the restart of the one build named.
+  # Only a finished build that failed or was cancelled can be restarted.
+  rebuilder = pkgs.writeShellApplication {
+    name = "nixbot-agent-rebuild";
+    runtimeInputs = [
+      config.services.postgresql.package
+      pkgs.curl
+      pkgs.coreutils
+    ];
+    text = ''
+      cd /
+      export HOME=/var/lib/nixbot
+      die() { echo "z840: $*" >&2; exit 2; }
+      [ "$#" -eq 1 ] && [[ $1 =~ ^[1-9][0-9]{0,11}$ ]] || die "usage: rebuild <build>"
+      n=$1
+      q() { psql -X -q -v ON_ERROR_STOP=1 -d nixbot "$@"; }
+
+      # '|' rather than a tab: read would merge the tabs around an empty PR.
+      row=$(q -tA -F '|' -v n="$n" <<'SQL'
+      select b.status, coalesce(b.pr_number::text, '''), b.commit_sha
+        from builds b join projects p on p.id = b.project_id
+       where p.forge = 'github' and p.owner = 'papersson' and p.name = 'apps' and b.number = :'n'
+      SQL
+      )
+      [ -n "$row" ] || die "no build $n of papersson/apps"
+      IFS='|' read -r status pr sha <<< "$row"
+      case "$status" in
+        failed | cancelled) ;;
+        *) die "build $n is $status; only a failed or cancelled build can be rebuilt" ;;
+      esac
+
+      umask 077
+      tmp=$(mktemp -d)
+      token="bnix_$(head -c 32 /dev/urandom | basenc --base64url | tr -d '=')"
+      hash=$(printf '%s' "$token" | sha256sum | cut -d' ' -f1)
+      printf 'Authorization: Bearer %s\n' "$token" > "$tmp/auth"
+      unset token
+      # Delete the token's row, retrying a failed delete, and say so if it
+      # stays: the row then lives until it expires, two minutes at most.
+      cleanup() {
+        local _
+        rm -rf "$tmp"
+        for _ in 1 2 3; do
+          if q -v h="$hash" > /dev/null 2>&1 <<'SQL'
+      delete from api_tokens where token_hash = :'h'
+      SQL
+          then
+            return 0
+          fi
+          sleep 1
+        done
+        echo "z840: could not delete this call's token from nixbot's database; it expires within two minutes" >&2
+      }
+      trap cleanup EXIT
+
+      q -v h="$hash" -v u=${lib.escapeShellArg (lib.head config.services.nixbot.admins)} \
+        -v name="agent-check rebuild $n" <<'SQL'
+      insert into api_tokens (user_qualified, name, token_hash, expires_at)
+      values (:'u', :'name', :'h', now() + interval '2 minutes')
+      SQL
+
+      code=$(curl -sS --max-time 30 -o "$tmp/out" -w '%{http_code}' -X POST -H @"$tmp/auth" \
+        "http://127.0.0.1:${toString config.services.nixbot.port}/api/repos/github/papersson/apps/builds/$n/restart") \
+        || die "nixbot did not answer"
+      if [ "$code" != 200 ]; then
+        echo "z840: nixbot answered $code:" >&2
+        head -c 2000 "$tmp/out" >&2
+        echo >&2
+        exit 1
+      fi
+      echo "z840: restarted build $n (commit $sha''${pr:+, PR $pr}; it was $status)"
+      echo "z840: follow it with: log $n"
+    '';
+  };
+
   check = pkgs.writeShellApplication {
     name = "agent-check";
     runtimeInputs = [
@@ -238,6 +332,29 @@ let
         android)
           logger -t agent-check "peer=$peer node=$who android ''${args[*]:1}"
           exec /run/wrappers/bin/sudo -n -u android ${lib.getExe config.z840.androidCtl} "''${args[@]:1}"
+          ;;
+        rebuild)
+          [ "''${#args[@]}" -eq 2 ] && [[ ''${args[1]} =~ ^[1-9][0-9]{0,11}$ ]] || usage
+          # Count agent restarts per build, so a real failure can't be retried
+          # into green: past ${toString maxRebuilds} the build needs someone to read its log.
+          # No leading zeros, so each build has exactly one counter file.
+          mkdir -p ${home}/rebuilds
+          exec 8> ${home}/rebuilds/lock
+          flock 8
+          count_file=${home}/rebuilds/''${args[1]}
+          count=$(cat "$count_file" 2>/dev/null || echo 0)
+          if [ "$count" -ge ${toString maxRebuilds} ]; then
+            logger -t agent-check "peer=$peer node=$who rebuild ''${args[1]} refused (count $count)"
+            echo "z840: agents already restarted build ''${args[1]} $count times; read its log (log ''${args[1]}) and fix the cause" >&2
+            exit 2
+          fi
+          logger -t agent-check "peer=$peer node=$who rebuild ''${args[1]} (agent restart $((count + 1)))"
+          status=0
+          /run/wrappers/bin/sudo -n -u nixbot ${lib.getExe rebuilder} "''${args[1]}" || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo $((count + 1)) > "$count_file"
+          fi
+          exit "$status"
           ;;
         *)
           usage
@@ -307,8 +424,8 @@ in
     shell = pkgs.bash;
   };
 
-  # The one thing agent-check may run as another user: the log reader, as
-  # nixbot. The reader validates its own arguments too.
+  # What agent-check may run as nixbot: the log reader and the rebuilder.
+  # Each validates its own arguments too.
   security.sudo.extraRules = [
     {
       users = [ "agent-check" ];
@@ -316,6 +433,10 @@ in
       commands = [
         {
           command = lib.getExe logReader;
+          options = [ "NOPASSWD" ];
+        }
+        {
+          command = lib.getExe rebuilder;
           options = [ "NOPASSWD" ];
         }
       ];

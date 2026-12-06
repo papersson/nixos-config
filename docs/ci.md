@@ -46,6 +46,18 @@ Logs print their last 2000 lines; add `--all` for the whole log. No command, or 
 
 It is read-only: agent-check may run exactly one program as `nixbot` through sudo, `nixbot-agent-log`, which queries the `nixbot` database in read-only transactions and reads the stored logs under `/var/lib/nixbot/logs` (`<build id>/<attr>.zst`, `effects/<run id>.zst`). Paths come from ids the database returns, never from the caller. A check attr nixbot did not build itself (cached) falls back to `nix log` of its derivation. Effect logs are stored after nixbot redacts secrets, so a running effect has no log yet.
 
+## Restarting a build without the UI
+
+Most red builds of papersson/apps are a Vitest timeout on a busy z840, not a broken commit, and the fix is the UI's Rebuild button. Agents can't reach the UI, and the apps repo forbids an empty commit to kick CI, so agent-check restarts a build too:
+
+```
+ssh -p 2222 agent-check@z840 'rebuild 483'   # restart failed or cancelled build 483, as Rebuild does
+```
+
+papersson/apps wraps it as `scripts/z840.sh rebuild <build>`. It is the one thing port 2222 can change in nixbot, and it is narrow: only a build of papersson/apps, only one that finished failed or cancelled, the whole build (the restart clears nixbot's cached failures, so the failed checks really run again; everything that passed is a store hit), and at most three agent restarts per build (counted in `/var/lib/agent-check/rebuilds/`), since a build still red after that needs someone to read its log. Each call is journaled under `agent-check` with the peer's node.
+
+agent-check runs `nixbot-agent-rebuild` as `nixbot` through a second sudo rule. It goes through nixbot's own API (`POST /api/repos/github/papersson/apps/builds/<n>/restart` on `127.0.0.1:8010`, the endpoint Rebuild and `nbo build restart` use), which wants a bearer token. nixbot keeps tokens only as SHA-256 hashes in `api_tokens`, so each call mints its own: a row for the instance admin (`services.nixbot.admins`'s first entry), named `agent-check rebuild <n>`, expiring in two minutes and deleted when the call returns. No token is stored anywhere, none is on a command line (curl reads the header from a 0600 file), and the token is only ever sent with that one request. If a nixbot upgrade changes `api_tokens`, the insert fails and `rebuild` says so; nothing else depends on it.
+
 ## The Android emulator
 
 `hosts/z840/android.nix` runs a headless Android Emulator on KVM for agents: Android 16 (API 36, the Google APIs image, so Chrome for Android and Gboard), a Pixel 9's screen (1080 x 2424 at 420 dpi), as the `android` user, always on at `CPUWeight=20`, `IOWeight=20` and `MemoryMax=8G` so CI comes first. `android-netns` makes the network namespace `android` with a veth pair (`ve-android`, z840 10.231.0.1, phone 10.231.0.2), so the emulator's helpers (netsimd, gRPC, adb) talk over a loopback of their own rather than z840's; `android-adb` is the adb server inside it at 10.231.0.2:5037; `android-emulator` boots the AVD in `/var/lib/android` from cold each start (a new system image wipes its data), and its `ExecStartPost` (`android-ctl setup`) keeps the screen awake, skips Chrome's first-run screens and forwards 10.231.0.2:9333 to Chrome's `chrome_devtools_remote` socket.
