@@ -353,6 +353,7 @@
       name = "colab";
       runtimeInputs = [ pkgs.uv ];
       text = ''
+        export SSL_CERT_FILE="''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
         if [ "$#" -eq 0 ]; then
           exec uv tool run --from google-colab-cli colab
         fi
