@@ -344,5 +344,28 @@
     (python3.withPackages (ps: [ ps.numpy ps.pillow ]))
     ffmpeg
     sox
+    # Google Colab CLI via uv + gcloud ADC (headless host has no unlocked OS
+    # keyring for oauth2 token storage). One-time login:
+    # gcloud auth application-default login --no-launch-browser --scopes=...
+    uv
+    google-cloud-sdk
+    (pkgs.writeShellApplication {
+      name = "colab";
+      runtimeInputs = [ pkgs.uv ];
+      text = ''
+        if [ "$#" -eq 0 ]; then
+          exec uv tool run --from google-colab-cli colab
+        fi
+        for arg in "$@"; do
+          case "$arg" in
+            --) break ;;
+            --auth|--auth=*)
+              exec uv tool run --from google-colab-cli colab "$@"
+              ;;
+          esac
+        done
+        exec uv tool run --from google-colab-cli colab --auth=adc "$@"
+      '';
+    })
   ];
 }

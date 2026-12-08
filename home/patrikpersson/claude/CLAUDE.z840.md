@@ -62,6 +62,10 @@ Two other agent CLIs are installed (Nix-managed) and logged in. Use them for a s
 - Long runs (more than a few minutes): launch in a Rex window (`rex -S z840 new …`) and poll, rather than blocking a Bash call.
 - Both bill against subscriptions with usage windows; cache results when calling in a loop. Login is interactive only (`codex login --device-auth`; `agy` with no arguments). If auth fails, hand off to the user.
 
+## Remote GPUs: Google Colab
+
+`colab` (Nix-wrapped `google-colab-cli`, defaulting to `--auth=adc` via `gcloud` ADC) is installed and logged in under Google AI Ultra (1000 compute units/mo), providing on-demand NVIDIA GPUs (`T4`, `L4`, `A100`, `H100`, `G4` 96 GB). Suggest it when a task would clearly benefit from GPU compute (video/vision inference, transcription, embeddings, training, heavy CUDA workloads). **Always ask before provisioning a runtime**, run `colab skill` before using it for CLI conventions, prefer `colab run` (auto-stops) or `colab stop` immediately when done, and check balance with `colab usage`. If auth ever expires, hand off to the user to re-run `gcloud auth application-default login --no-launch-browser` with the `colaboratory` scope.
+
 ## Agent history: atuin
 
 atuin holds shell history and every Claude Code and Codex thread on this machine, back to the first transcripts (agy threads aren't captured). The `atuin-daemon` user service captures new threads as they happen. They sync with the Mac's through the atuin server on this box (`services.atuin`, port 8888, tailnet only), so the Mac's threads are searchable here too (each has a `host`).
