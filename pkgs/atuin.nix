@@ -16,11 +16,11 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "atuin";
-  version = "18.27.0";
+  version = "18.28.0";
 
   src = fetchurl {
     url = "https://github.com/atuinsh/atuin/releases/download/v${finalAttrs.version}/atuin-x86_64-unknown-linux-musl.tar.gz";
-    hash = "sha256-xkBd1da1W0V9FYtQ816HRqcxr5th0YeONArUPcWDVGM=";
+    hash = "sha256-9Jf1ya+IxF8gFWgzMNKSk57eVyKD+GsRv5cQLSIeARk=";
   };
 
   dontStrip = true;
