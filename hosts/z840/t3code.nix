@@ -86,13 +86,13 @@ let
           bad "NIX_LD missing from t3 serve daemon env"
         fi
         missing_tools=()
-        for tool in git gh claude codex agy chromium; do
+        for tool in git gh node claude codex agy chromium; do
           if ! PATH="$p_path" command -v "$tool" >/dev/null 2>&1; then
             missing_tools+=("$tool")
           fi
         done
         if [ "''${#missing_tools[@]}" -eq 0 ]; then
-          ok "hermetic PATH resolves: git gh claude codex agy chromium"
+          ok "hermetic PATH resolves: git gh node claude codex agy chromium"
         else
           bad "daemon PATH missing tools: ''${missing_tools[*]}"
         fi
@@ -218,7 +218,8 @@ print(int((exp - now).total_seconds() // 3600))
   };
 in
 {
-  environment.systemPackages = [ t3Health ];
+  # T3 Code's Antigravity ACP provider driver requires `node` on PATH.
+  environment.systemPackages = [ t3Health pkgs.nodejs ];
 
   # Publish T3 Code over Tailscale HTTPS on :8444 (tailnet-only, never Funnel),
   # keeping nixbot's :443 UI and :8443 webhook Funnel completely separate.
