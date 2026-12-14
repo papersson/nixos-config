@@ -122,8 +122,24 @@
     };
   };
 
+  # Put ~/.local/bin (where self-managed CLIs like `t3` install their launcher)
+  # onto PATH for every login and non-interactive zsh invocation.
+  home.sessionPath = [ "$HOME/.local/bin" ];
+
   programs.zsh = {
     enable = true;
+    # Tailscale SSH and Rex panes bypass pam_systemd, leaving XDG_RUNTIME_DIR
+    # and DBUS_SESSION_BUS_ADDRESS unset so `systemctl --user`, `journalctl --user`,
+    # and `t3` service commands fail without a manual prefix. Populate them
+    # whenever the lingering user manager (/run/user/$UID) is live.
+    envExtra = ''
+      if [ -z "''${XDG_RUNTIME_DIR:-}" ] && [ -d "/run/user/$UID" ]; then
+        export XDG_RUNTIME_DIR="/run/user/$UID"
+      fi
+      if [ -z "''${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "''${XDG_RUNTIME_DIR:-}/bus" ]; then
+        export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+      fi
+    '';
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
     defaultKeymap = "viins";
@@ -308,6 +324,40 @@
   programs.btop.enable = true;
 
   programs.tmux.enable = true;
+
+  # User-side cgroup memory/OOM bulkheads + hermetic NixOS environment for
+  # `t3code.service` (paired with hosts/z840/t3code.nix). `t3` itself owns
+  # ~/.config/systemd/user/t3code.service so `t3 update` can rewrite ExecStart
+  # cleanly; Home Manager owns the drop-in alongside it so NixOS paths, nix-ld,
+  # and OOM protection survive every `t3 update` and `nixos-rebuild switch`.
+  xdg.configFile = {
+    "systemd/user.conf.d/90-t3code-protect.conf".text = ''
+      [Manager]
+      DefaultOOMScoreAdjust=200
+    '';
+    "systemd/user/app.slice.d/90-t3code-protect.conf".text = ''
+      [Slice]
+      MemoryLow=1536M
+    '';
+    "systemd/user/init.scope.d/90-t3code-protect.conf".text = ''
+      [Scope]
+      MemoryLow=256M
+    '';
+    "systemd/user/rex.service.d/90-oom-protect.conf".text = ''
+      [Service]
+      OOMScoreAdjust=-500
+    '';
+    "systemd/user/t3code.service.d/90-t3code-protect.conf".text = ''
+      [Service]
+      OOMScoreAdjust=-900
+      Environment="SHELL=/run/current-system/sw/bin/zsh"
+      Environment="PATH=/home/patrikpersson/.local/bin:/run/wrappers/bin:/home/patrikpersson/.nix-profile/bin:/etc/profiles/per-user/patrikpersson/bin:/run/current-system/sw/bin"
+      Environment="NIX_LD=/run/current-system/sw/share/nix-ld/lib/ld.so"
+      Environment="NIX_LD_LIBRARY_PATH=/run/current-system/sw/share/nix-ld/lib"
+      Environment="CHROME_PATH=${pkgs.chromium}/bin/chromium"
+      Environment="AGENT_BROWSER_EXECUTABLE_PATH=${pkgs.chromium}/bin/chromium"
+    '';
+  };
 
   home.sessionVariables = {
     # rex.service owns the Rex socket. Without this, a client that connects

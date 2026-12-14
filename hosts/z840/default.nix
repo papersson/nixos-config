@@ -133,6 +133,7 @@ in
     ./agent-check.nix
     ./github-runner.nix
     ./android.nix
+    ./t3code.nix
   ];
 
   # Standard systemd-boot — no Secure Boot / Lanzaboote on this workstation.
