@@ -16,17 +16,30 @@
 
 let
   # Skill-only plugins from the papershop marketplace (wired in home.file
-  # below). Only plugins that are pure skills and never write into their
-  # own dir belong here; the store copy is read-only. studio (writes
-  # .cache/ and kit/.venv beside itself, needs its hook) and elicit come
-  # from the claude.ai account-synced papershop marketplace instead.
+  # below to both ~/.claude/skills and ~/.agents/skills, and exposed to
+  # Antigravity + T3 Code via ~/.gemini/config/skills.json). Only plugins
+  # that are pure skills and never write into their own dir belong here;
+  # the store copy is read-only. studio (writes .cache/ and kit/.venv
+  # beside itself, needs its hook) comes from the Claude Code plugin
+  # marketplace and is materialized outward by sync-plugin-skills.
   papershopSkills = [
     "worklog"
     "prose"
     "walk-me-through"
     "polish-ui"
     "dare"
+    "elicit"
+    "present-your-work"
+    "correctness"
   ];
+
+  # Materializes runtime Claude Code plugin skills into ~/.agents/.materialized/
+  # and atomically links ~/.agents/skills/<name> so Codex, Antigravity, and
+  # T3 Code read them outside ~/.claude/ without touching Nix-managed links.
+  syncPluginSkills = pkgs.writeScriptBin "sync-plugin-skills" (
+    "#!${pkgs.python3}/bin/python3\n"
+    + lib.concatStringsSep "\n" (lib.tail (lib.splitString "\n" (builtins.readFile ./scripts/sync-plugin-skills.py)))
+  );
 in
 {
   programs.claude-code = {
@@ -63,6 +76,21 @@ in
         "rust-analyzer-lsp@claude-plugins-official" = true;
         "pyright-lsp@claude-plugins-official" = true;
         "clangd-lsp@claude-plugins-official" = true;
+      };
+
+      extraKnownMarketplaces = {
+        papershop = {
+          source = {
+            source = "github";
+            repo = "papersson/papershop";
+          };
+        };
+        cloudflare = {
+          source = {
+            source = "github";
+            repo = "cloudflare/skills";
+          };
+        };
       };
 
       statusLine = {
@@ -165,6 +193,11 @@ in
               command = "/bin/sh -c 'rex __internal session-start --agent claude 2>/dev/null || true'";
               timeout = 5;
             }
+            {
+              type = "command";
+              command = "/bin/sh -c '${lib.getExe syncPluginSkills} --quiet 2>/dev/null || true'";
+              timeout = 5;
+            }
           ];
         }
       ];
@@ -178,7 +211,15 @@ in
   # papershopSkills. The script reads WORKLOG_DB /
   # WORKLOG_DUCKDB_EXTENSION_DIR, both set by the flake's wrapper to a
   # writable XDG cache.
-  home.packages = [ inputs.papershop.packages.${pkgs.system}.worklog ];
+  home.packages = [
+    inputs.papershop.packages.${pkgs.system}.worklog
+    syncPluginSkills
+  ];
+
+  # Reconcile any runtime Claude plugin skills on every rebuild/nightly-bump.
+  home.activation.syncPluginSkills = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    ${lib.getExe syncPluginSkills} --quiet || true
+  '';
 
   home.file = lib.mkMerge [
     {
@@ -195,18 +236,32 @@ in
       ".claude/agents/reviewer.md".source = "${inputs.papershop}/polish-ui/agents/reviewer.md";
     }
 
+    {
+      # Register ~/.agents/skills via Antigravity's skills.json (linked into
+      # T3 Code's isolated GEMINI_HOME automatically). Avoids symlinks inside
+      # ~/.gemini/config/skills/ whose external targets agy's read_file blocks.
+      ".gemini/config/skills.json".text = builtins.toJSON {
+        entries = [ { path = "~/.agents/skills"; } ];
+      } + "\n";
+    }
+
     # Each papershopSkills name symlinks its whole skill dir
-    # (<name>/skills/<name>) so references/, modules/, scripts/ resolve
-    # next to SKILL.md. Versions follow the `papershop` lock — bump with
-    # `papershop-bump`. A name upstream dropped fails evaluation here
-    # rather than leaving a dangling symlink.
-    (lib.listToAttrs (map (name: {
-      name = ".claude/skills/${name}";
-      value.source =
-        let p = "${inputs.papershop}/${name}/skills/${name}"; in
-        assert lib.assertMsg (builtins.pathExists p)
+    # (<name>/skills/<name>) into both ~/.claude/skills (Claude Code) and
+    # ~/.agents/skills (Codex + Antigravity/T3 via skills.json) so
+    # references/, modules/, scripts/ resolve next to SKILL.md. Versions
+    # follow the `papershop` lock — bump with `papershop-bump`. A name
+    # upstream dropped fails evaluation here rather than leaving a dangling
+    # symlink.
+    (lib.listToAttrs (lib.concatMap (name:
+      let
+        p = "${inputs.papershop}/${name}/skills/${name}";
+        src = assert lib.assertMsg (builtins.pathExists p)
           "papershop skill '${name}' no longer exists upstream; drop it from papershopSkills";
-        p;
-    }) papershopSkills))
+          p;
+      in [
+        { name = ".claude/skills/${name}"; value.source = src; }
+        { name = ".agents/skills/${name}"; value.source = src; }
+      ]
+    ) papershopSkills))
   ];
 }

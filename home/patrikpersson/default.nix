@@ -1,5 +1,12 @@
 { config, pkgs, ... }:
 
+let
+  globalRules = pkgs.writeText "AGENTS.md" (
+    builtins.readFile ./claude/CLAUDE.t14.md
+    + "\n"
+    + builtins.readFile ./claude/CLAUDE.common.md
+  );
+in
 {
   imports = [ ./palette.nix ./nvim.nix ./hyprland.nix ./theming.nix ./desktop-shell.nix ./claude.nix ./codex.nix ];
 
@@ -7,13 +14,11 @@
   home.homeDirectory = "/home/patrikpersson";
   home.stateVersion = "25.11";
 
-  # Concatenate the t14 Environment section with the shared common rules,
-  # then hand the resulting file to programs.claude-code.memory.source.
-  programs.claude-code.memory.source = pkgs.writeText "CLAUDE.md" (
-    builtins.readFile ./claude/CLAUDE.t14.md
-    + "\n"
-    + builtins.readFile ./claude/CLAUDE.common.md
-  );
+  # Share the concatenated t14 + common rules across Claude Code, Codex, and Antigravity.
+  programs.claude-code.memory.source = globalRules;
+  home.file.".agents/AGENTS.md".source = globalRules;
+  home.file.".codex/AGENTS.md".source = globalRules;
+  home.file.".gemini/GEMINI.md".source = globalRules;
 
   # SSH private key materialised from sops-encrypted secrets/t14.yaml.
   # The user's age key (~/.config/sops/age/keys.txt, derived from this

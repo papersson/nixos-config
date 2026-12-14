@@ -2,6 +2,13 @@
 
 # Minimal home-manager entry point for headless/server hosts.
 # Imports only CLI tooling — no Hyprland, theming, desktop-shell, or browser.
+let
+  globalRules = pkgs.writeText "AGENTS.md" (
+    builtins.readFile ./claude/CLAUDE.z840.md
+    + "\n"
+    + builtins.readFile ./claude/CLAUDE.common.md
+  );
+in
 {
   imports = [ ./nvim.nix ./claude.nix ./codex.nix ];
 
@@ -84,13 +91,11 @@
     enableDefaultConfig = false;
   };
 
-  # Concatenate the z840 Environment section with the shared common rules,
-  # then hand the resulting file to programs.claude-code.memory.source.
-  programs.claude-code.memory.source = pkgs.writeText "CLAUDE.md" (
-    builtins.readFile ./claude/CLAUDE.z840.md
-    + "\n"
-    + builtins.readFile ./claude/CLAUDE.common.md
-  );
+  # Share the concatenated z840 + common rules across Claude Code, Codex, and Antigravity.
+  programs.claude-code.memory.source = globalRules;
+  home.file.".agents/AGENTS.md".source = globalRules;
+  home.file.".codex/AGENTS.md".source = globalRules;
+  home.file.".gemini/GEMINI.md".source = globalRules;
 
   # z840 sessions start in bypass-permissions mode (no tool prompts).
   # Overrides the shared "acceptEdits" default in claude.nix; t14 keeps that.
@@ -111,6 +116,7 @@
   # the *arr APIs (uses media-queue / media-watch / arr-apikey from
   # hosts/z840). Lives here rather than papershop because it's host-specific.
   home.file.".claude/skills/movie-server".source = ./claude/skills/movie-server;
+  home.file.".agents/skills/movie-server".source = ./claude/skills/movie-server;
 
   programs.git = {
     enable = true;
