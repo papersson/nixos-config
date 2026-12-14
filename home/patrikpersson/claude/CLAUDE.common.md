@@ -33,6 +33,10 @@ Multiple agents — and the user — may be working in the same repository at th
 - **Don't revert, reformat, or "tidy" changes you didn't make** — assume they're intentional, even if entangled in a file you also touched.
 - **Commit your own work once a logical unit is done** rather than leaving it piled in the working tree for someone else to untangle. Commit, don't push — leave pushing to the user unless a repo's own CLAUDE.md says otherwise.
 
+## T3 Code environment
+
+- Start new T3 Code threads and run delegated work primarily on `z840` (find its `environmentId` via `t3_environment_links`, label `z840`; SSH via `ssh z840`) rather than the Mac (`carbon`), unless a task specifically requires macOS or Mac-only local files.
+
 ## Tooling preferences
 
 - Text search: `rg`
