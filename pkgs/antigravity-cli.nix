@@ -6,11 +6,8 @@
 # AGY_CLI_DISABLE_AUTO_UPDATE set, since it would otherwise try to replace
 # itself inside the read-only store.
 #
-# Bump: take the new version pair and x86_64_linux sha256 from the Homebrew
-# cask (Casks/a/antigravity-cli.rb), or from
-#   https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json
-# then convert the hex sha256 to SRI:
-#   nix hash convert --hash-algo sha256 --to sri <hex>
+# nightly-bump.sh updates version, build and hash from Google's Linux manifest.
+# It verifies the tarball against the published SHA-512 before pinning SHA-256.
 {
   lib,
   stdenv,

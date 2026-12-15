@@ -1,5 +1,5 @@
 # Nightly bump of the fast-moving agent tools on z840: Claude Code and the
-# papershop skills (flake inputs), Codex and Atuin (release binaries in
+# papershop skills (flake inputs), Codex, Atuin and Antigravity (binaries in
 # pkgs/). One rebuild for all of them and one commit, made only if the switch
 # succeeds; on failure the edits are reverted and the unit fails, so the
 # journal (`journalctl --user -u nightly-bump`) says why.
@@ -19,6 +19,32 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 
 summary=()
+
+# Check Google's manifest before touching the checkout. The build ID is
+# part of the tarball URL and can change independently of the version.
+agy_file=pkgs/antigravity-cli.nix
+manifest=$(curl -fsSL --retry 2 --max-time 30 \
+  https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json)
+agy_version=$(jq -er '.version' <<< "$manifest")
+url=$(jq -er '.url' <<< "$manifest")
+sha512=$(jq -er '.sha512' <<< "$manifest")
+base=https://storage.googleapis.com/antigravity-public/antigravity-cli
+if [[ ! $agy_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ||
+      ! $sha512 =~ ^[[:xdigit:]]{128}$ ||
+      ! $url =~ ^"$base/$agy_version-"([0-9]+)"/linux-x64/cli_linux_x64.tar.gz"$ ]]; then
+  echo "nightly-bump: invalid Antigravity Linux manifest" >&2
+  exit 1
+fi
+agy_build=${BASH_REMATCH[1]}
+agy_hash=
+if ! grep -Fxq "  version = \"$agy_version\";" "$agy_file" ||
+   ! grep -Fxq "  build = \"$agy_build\";" "$agy_file"; then
+  # Verify Google's SHA-512 before pinning the Nix SHA-256.
+  download=$(nix store prefetch-file --json "$url")
+  archive=$(jq -er .storePath <<< "$download")
+  printf '%s  %s\n' "$sha512" "$archive" | sha512sum -c -
+  agy_hash=$(jq -er .hash <<< "$download")
+fi
 
 lock_rev() {
   jq -r --arg n "$1" '.nodes[$n].locked.rev // .nodes[$n].locked.narHash' flake.lock | cut -c1-12
@@ -61,7 +87,14 @@ if ! git diff --quiet -- pkgs/atuin.nix; then
   sed -i "s|hash = \"sha256-.*\";|hash = \"$hash\";|" pkgs/atuin-server.nix
 fi
 
-files=(flake.lock pkgs/codex.nix pkgs/atuin.nix pkgs/atuin-server.nix)
+if [ -n "$agy_hash" ]; then
+  sed -i -e "s|^  version = .*|  version = \"$agy_version\";|" \
+         -e "s|^  build = .*|  build = \"$agy_build\";|" \
+         -e "s|^    hash = .*|    hash = \"$agy_hash\";|" "$agy_file"
+  summary+=("antigravity-cli $agy_version-$agy_build")
+fi
+
+files=(flake.lock pkgs/codex.nix pkgs/atuin.nix pkgs/atuin-server.nix "$agy_file")
 
 if git diff --quiet -- "${files[@]}"; then
   echo "nightly-bump: everything is current"

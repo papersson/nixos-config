@@ -51,13 +51,13 @@ in
     Install.WantedBy = [ "default.target" ];
   };
 
-  # Nightly bump of Claude Code, papershop skills, Codex and Atuin: one
+  # Nightly bump of Claude Code, papershop skills, Codex, Atuin and Antigravity: one
   # rebuild, one local commit, reverted on failure. See nightly-bump.sh for
   # what it leaves out (Rex) and why. Run now: `systemctl --user start
   # nightly-bump`; log: `journalctl --user -u nightly-bump`.
   systemd.user.services.nightly-bump = {
     Unit = {
-      Description = "Bump Claude Code, papershop, Codex and Atuin, then rebuild";
+      Description = "Bump Claude Code, papershop, Codex, Atuin and Antigravity, then rebuild";
       After = [ "network-online.target" ];
     };
     Service = {

@@ -76,4 +76,4 @@ atuin holds shell history and every Claude Code and Codex thread on this machine
 
 ## Nightly tool bumps
 
-The `nightly-bump` user timer (04:30) updates Claude Code, the papershop skills, Codex and atuin, rebuilds once and commits to `~/nixos-config` (never pushes). Rex is bumped by hand, because its update ends every session. If a tool misbehaves overnight, `journalctl --user -u nightly-bump` and `git -C ~/nixos-config log` show what changed. Tailscale SSH sessions and Rex panes don't set `XDG_RUNTIME_DIR`, so prefix `systemctl --user` and `journalctl --user` with `XDG_RUNTIME_DIR=/run/user/1000`.
+The `nightly-bump` user timer (04:30) updates Claude Code, the papershop skills, Codex, Atuin and Antigravity, rebuilds once and commits to `~/nixos-config` (never pushes). Rex is bumped by hand, because its update ends every session. If a tool misbehaves overnight, `journalctl --user -u nightly-bump` and `git -C ~/nixos-config log` show what changed. Tailscale SSH sessions and Rex panes don't set `XDG_RUNTIME_DIR`, so prefix `systemctl --user` and `journalctl --user` with `XDG_RUNTIME_DIR=/run/user/1000`.
