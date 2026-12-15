@@ -48,6 +48,7 @@ Multiple agents — and the user — may be working in the same repository at th
 
 ## Writing style guardrails
 
+- Explain results to Patrik as if he were opening the project for the first time. Start with the question in ordinary language and what the system does. Follow one concrete example through the change. Say where each observation came from and what a person can conclude from it. Give counts a baseline and a total. End with what remains uncertain and whether he needs to do anything. Keep the main explanation short and put technical evidence separately. Apply this to reports and review cards as well as replies.
 - No empty emphasis ("crucial role", "stands as a testament", "watershed moment").
 - No promotional language ("breathtaking", "nestled", "captivates").
 - No "I hope this helps", "Certainly!", or meta-disclaimers about being an AI.
