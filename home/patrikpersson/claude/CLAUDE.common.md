@@ -35,6 +35,8 @@ Multiple agents — and the user — may be working in the same repository at th
 
 ## T3 Code environment
 
+- When Patrik asks which tabs are done or can be settled, read each thread's original request, follow-ups and last substantive reply. Check promised work against the deliverables and any later handoff. T3's completed status only means a run ended. Separate finished work, open questions, work continued elsewhere and decisions still waiting for Patrik. Keep any tab he says is unfinished open until he says otherwise.
+
 - Start new T3 Code threads and run delegated work primarily on `z840` (find its `environmentId` via `t3_environment_links`, label `z840`; SSH via `ssh z840`) rather than the Mac (`carbon`), unless a task specifically requires macOS or Mac-only local files.
 
 ## Tooling preferences
