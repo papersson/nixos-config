@@ -7,6 +7,15 @@
 - System config: flake at `~/nixos-config` (clone of `papersson/nixos-config`). User-writable for edits. Claude has full passwordless sudo on z840 and rebuilds it itself: `sudo -n nixos-rebuild switch --flake ~/nixos-config#z840`. Which irreversible operations still need the user's go-ahead: the repo's CLAUDE.md.
 - Networking: static IP `192.168.1.10/24` on `eno1`, hostname `z840`, hostId `8f3a1c2b`. Reachable from the t14 as `ssh server`.
 
+## Where to put work on z840
+
+The boot NVMe holds the OS, home directory, source and small files. Use the ZFS pool `tank` for bulky work. Pass this rule to every worker.
+
+- Put new worktrees and their environments in `/tank/work/worktrees`. Put large generated files, caches, downloaded models and per-run working copies in a private directory under `/tank/work/scratch/<project>/`. Pass explicit output paths. Keep existing worktrees at their registered paths.
+- Set `TMPDIR=/tank/work/tmp` and `CLAUDE_CODE_TMPDIR=/tank/work/tmp` **before** starting tools such as `nix develop`, pytest or Claude. For isolated jobs retain the sandbox's private temporary filesystem. Never grant a blind worker access to the whole pool.
+- Before a large run, check `findmnt -T /tank/work/scratch -no SOURCE` reports `tank/work`, then check `df -h / /tank/work` and the actual output path. If the mount is missing, fix it before staging. Clean up the job's own disposable outputs when it finishes. Preserve other sessions, source files and unique evidence.
+- Keep Studio renders in `/tank/studio`, daemon build scratch in `/tank/nix-build` and irreplaceable material in the backed-up project location or the snapshotted `/tank/archive`. The working dataset has no snapshots. See `~/nixos-config/docs/storage.md`.
+
 ## Homelab
 
 Personal homelab built around this single strong server, replacing common SaaS dependencies with self-hosted equivalents and building infrastructure skills along the way. Goal arc: media (Jellyfin) → files/backup → an "enterprise" identity stack (Kerberos + LDAP + SSSD) built from upstream components, not appliances.
@@ -25,7 +34,7 @@ Personal homelab built around this single strong server, replacing common SaaS d
 - **GPU**: Quadro M5000 8 GB (for transcode / passthrough later)
 - **PSU**: 1125 W
 - **Boot disk**: 512 GB Kingston NVMe on motherboard M.2
-- **Bulk storage**: 4× WD HC550 16 TB SATA (enterprise CMR) — raidz2 planned → ~28 TB usable as pool `tank`
+- **Bulk storage**: 4× WD HC550 16 TB SATA (enterprise CMR) — active RAIDZ2 pool `tank`
 - **Fast tier (planned)**: 2× Kingston Fury Renegade 2 TB NVMe on PCIe adapters → mirror, pool `fast`
 - **HBA**: built-in LSI SAS2308-IR in pass-through (drives appear as raw `sda`–`sdd`; boot NVMe is on the motherboard M.2, not on the HBA)
 - **NIC**: 2× 1 GbE on-board; Mellanox ConnectX-3 dual SFP+ planned for 10G
@@ -39,7 +48,7 @@ Personal homelab built around this single strong server, replacing common SaaS d
 ### Architecture
 
 - **Virtualization**: libvirt + KVM as the default for full VMs (lab Rocky/Debian guests for the identity stack). NixOS containers (`containers.*`) for lightweight Nix-managed services. Docker via `virtualisation.oci-containers` reserved as an escape hatch for upstream containers without good Nix equivalents.
-- **Storage**: two ZFS pools planned. `tank` (raidz2 on 4× HC550, general-purpose; `recordsize=1M` only on the `tank/media` dataset, other datasets keep the 128 KiB pool default). `fast` (mirror on 2× NVMe, default recordsize for VM disks / databases). `tank` is the bulk pool — media is the first tenant, not the only one; see `docs/storage.md` for dataset-creation conventions.
+- **Storage**: one active pool and a planned fast tier. `tank` (raidz2 on 4× HC550, general-purpose; `recordsize=1M` only on the `tank/media` dataset, other datasets keep the 128 KiB pool default). `fast` (mirror on 2× NVMe, default recordsize for VM disks / databases). `tank` is the bulk pool — media is the first tenant, not the only one; see `docs/storage.md` for dataset-creation conventions.
 - **Network (future)**: Telia ISP gateway → Protectli (OPNsense) → MikroTik trunk → 5 VLANs (mgmt, servers, lab, IoT, guest). WireGuard for remote access.
 - **Identity (future)**: standalone MIT Kerberos KDC + OpenLDAP/389-ds + BIND + step-ca, with SSSD on Linux clients. Lab VMs join the realm; bare-metal hosts stay independent.
 
@@ -47,8 +56,7 @@ Personal homelab built around this single strong server, replacing common SaaS d
 
 - Flake-managed via `hosts/z840` in `~/nixos-config`. Bootloader: systemd-boot (no Lanzaboote).
 - OpenSSH: key auth only, password auth and root login disabled.
-- ZFS support enabled in the kernel; no pools created yet.
-- No services running beyond SSH.
+- The host imports `tank` at boot and runs the media stack, T3 Code, Rex and build services.
 
 ## Other models: Codex and Gemini
 

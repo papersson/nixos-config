@@ -22,6 +22,11 @@
   # Import the tank pool at boot.
   boot.zfs.extraPools = [ "tank" ];
 
+  # Adding a dataset changes the import unit's Before= list. Restarting this
+  # oneshot on switch would stop every mounted dataset that Requires it.
+  # The pool is already imported. Apply import changes at the next boot.
+  systemd.services.zfs-import-tank.restartIfChanged = false;
+
   # SCT Error Recovery Control: tell each tank drive to give up on a bad
   # sector after 7.0 seconds and return an error to the kernel, instead of
   # hanging the SATA bus for 30+ seconds trying internal recovery. ZFS
@@ -68,7 +73,24 @@
     "/tank/jellyfin/cache"  = { device = "tank/jellyfin/cache";  fsType = "zfs"; };
     "/tank/archive"         = { device = "tank/archive";         fsType = "zfs"; };
     "/tank/nix-build"       = { device = "tank/nix-build";       fsType = "zfs"; };
+    "/tank/work"            = { device = "tank/work";            fsType = "zfs"; };
     "/tank/studio"          = { device = "tank/studio";          fsType = "zfs"; };
+  };
+
+  # Never create writable fallback directories on / if the pool is absent.
+  systemd.services.tank-work-dirs = {
+    description = "Prepare private development directories on tank";
+    wantedBy = [ "multi-user.target" ];
+    before = [ "home-manager-patrikpersson.service" ];
+    unitConfig = {
+      RequiresMountsFor = "/tank/work";
+      ConditionPathIsMountPoint = "/tank/work";
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.coreutils}/bin/install -d -m 0700 -o patrikpersson -g users /tank/work/tmp /tank/work/scratch /tank/work/worktrees";
+    };
   };
 
   # `tank/archive` is the main copy of cold project media pushed from the

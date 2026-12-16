@@ -97,6 +97,17 @@ Datasets (`zfs list -r tank`):
   builds don't fill the boot NVMe's `/tmp`. Created with
   `zfs create -o mountpoint=legacy -o sync=disabled tank/nix-build`
   (scratch, so losing in-flight writes on a crash is fine). Not snapshotted.
+- `tank/work` — development worktrees, private run scratch and temporary files.
+  Created with `zfs create -o mountpoint=legacy tank/work`. Inherits lz4,
+  128K records and normal sync. No snapshots. The root stays root-owned.
+  `tank-work-dirs.service` requires the mount before preparing three 0700
+  directories owned by patrikpersson. T3 on z840 uses `/tank/work/worktrees`
+  for new checkouts. Existing Git paths remain valid. Put bulky output in
+  `/tank/work/scratch/<project>/<run>`. New Zsh sessions and the T3 service
+  direct temporary files to `/tank/work/tmp`. A running service inherits the
+  change on its next start. Leave private sandbox tmpfs mounts in place.
+  Check the backing dataset with `findmnt -T /tank/work/tmp -no SOURCE`.
+  Clean up each job's private scratch at completion. Never sweep live worktrees.
 - `tank/studio` — regenerable output of the Studio and film-tool work:
   per-run working copies, build folders and render scratch that used to
   fill the boot NVMe under `~/drafts/studio-rewrite` and `~/studio`. Owned

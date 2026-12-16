@@ -139,6 +139,16 @@ in
     # and `t3` service commands fail without a manual prefix. Populate them
     # whenever the lingering user manager (/run/user/$UID) is live.
     envExtra = ''
+      # Nix chooses its shell scratch before a flake's shell hook runs.
+      # Leave explicit per-job and sandbox temporary directories in place.
+      if [ -d /tank/work/tmp ] && [ -w /tank/work/tmp ]; then
+        case "''${TMPDIR:-}" in
+          ""|/tmp|/tmp/) export TMPDIR=/tank/work/tmp ;;
+        esac
+        if [ -z "''${CLAUDE_CODE_TMPDIR:-}" ]; then
+          export CLAUDE_CODE_TMPDIR=/tank/work/tmp
+        fi
+      fi
       if [ -z "''${XDG_RUNTIME_DIR:-}" ] && [ -d "/run/user/$UID" ]; then
         export XDG_RUNTIME_DIR="/run/user/$UID"
       fi
@@ -356,6 +366,8 @@ in
     "systemd/user/t3code.service.d/90-t3code-protect.conf".text = ''
       [Service]
       OOMScoreAdjust=-900
+      Environment="TMPDIR=/tank/work/tmp"
+      Environment="CLAUDE_CODE_TMPDIR=/tank/work/tmp"
       Environment="SHELL=/run/current-system/sw/bin/zsh"
       Environment="PATH=/home/patrikpersson/.local/bin:/run/wrappers/bin:/home/patrikpersson/.nix-profile/bin:/etc/profiles/per-user/patrikpersson/bin:/run/current-system/sw/bin"
       Environment="NIX_LD=/run/current-system/sw/share/nix-ld/lib/ld.so"
