@@ -31,6 +31,8 @@ let
     "elicit"
     "present-your-work"
     "correctness"
+    "fix-text"
+    "fix-visual"
   ];
 
   # Materializes runtime Claude Code plugin skills into ~/.agents/.materialized/
