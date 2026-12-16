@@ -71,6 +71,12 @@ in
     # (tank/nix-build, sync=disabled, no snapshots) is mounted by
     # modules/nixos/zfs-tank.nix.
     build-dir = "/tank/nix-build";
+    # Bound build concurrency on this 20c/40t Xeon. Default `max-jobs = auto`
+    # (40) with `cores = 0` (40) lets concurrent checks oversubscribe CPU to
+    # load 140-192 and trip Vitest's 5s test timeout. 12 x 4 keeps parallel
+    # build throughput high while staying below the contention knee.
+    max-jobs = 12;
+    cores = 4;
   };
 
   # Wants, not Requires: if tank fails to import, the daemon still starts

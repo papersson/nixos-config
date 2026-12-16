@@ -64,7 +64,10 @@ in
     # flake's darwin and aarch64 checks are left to their own machines.
     buildSystems = [ "x86_64-linux" ];
     evalSystems = [ "x86_64-linux" ];
-    evalWorkerCount = 8;
+    # Match nix.settings.max-jobs (default null = CPU count = 40) so a burst of
+    # PR pushes doesn't pile 40 concurrent nix builds onto the daemon.
+    buildConcurrency = 12;
+    evalWorkerCount = 4;
     evalMaxMemorySize = 4096;
 
     github = {
@@ -81,6 +84,18 @@ in
     };
   };
 
+  # Give CI (nix-daemon, nixbot, GitHub runners) work-conserving CPU and IO
+  # priority over background batch jobs in user.slice (pytest, PyTorch, agent
+  # runs): user.slice still uses 100% of CPU when CI is idle, while CI gets
+  # ~89% (800 vs user.slice's default 100) under contention. Top-level slice so
+  # CPUWeight compares directly against user.slice and system.slice.
+  systemd.slices.ci.sliceConfig = {
+    CPUWeight = 800;
+    IOWeight = 500;
+  };
+
+  systemd.services.nix-daemon.serviceConfig.Slice = "ci.slice";
+
   # Let effects call the pkey syscalls. The nixbot module's syscall filter
   # (@system-service) leaves them out and kills the caller with SIGSYS, and
   # the effects run V8: Chrome for Bombadil and workerd for local stages.
@@ -88,7 +103,10 @@ in
   # disconnected channel") and workerd at startup (audit: sig=31
   # syscall=330). Memory protection keys only let a process protect its own
   # memory. systemd merges this entry into the module's allow list.
-  systemd.services.nixbot.serviceConfig.SystemCallFilter = [ "@pkey" ];
+  systemd.services.nixbot.serviceConfig = {
+    Slice = "ci.slice";
+    SystemCallFilter = [ "@pkey" ];
+  };
 
   # Publish the UI on the tailnet and the webhook path on the internet. The
   # serve config lives in tailscaled's state; this re-applies it at every

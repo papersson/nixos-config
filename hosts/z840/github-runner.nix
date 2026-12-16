@@ -83,7 +83,10 @@ let
     # an empty capability bounding set and NoNewPrivileges, so capset can
     # only drop capabilities it never has. An allow entry after the module's
     # deny list removes just this one syscall from it.
-    serviceOverrides.SystemCallFilter = [ "capset" ];
+    serviceOverrides = {
+      Slice = "ci.slice";
+      SystemCallFilter = [ "capset" ];
+    };
 
     # actions/setup-node and pnpm/action-setup download generic Linux
     # binaries; nix-ld (below) runs them. systemd services don't read the
@@ -98,6 +101,15 @@ in
   # and it doesn't re-register.
   services.github-runners.apps = runner // { name = "z840"; };
   services.github-runners.apps-2 = runner // { name = "z840-2"; };
+  # Dedicated bulkhead runner for fast / urgent workflows (`Checks ratchet`,
+  # `Deploy to production`, `Ask`, `Inspect`, `Honeycomb`, `CI telemetry`).
+  # Omits the `z840` label so heavy `nix flake check` and `UI review` jobs
+  # never head-of-line block lightweight jobs. Mint a fresh registration token
+  # in /var/lib/github-runner-registration/apps.token before switching.
+  services.github-runners.apps-fast = runner // {
+    name = "z840-fast";
+    extraLabels = [ "z840-fast" ];
+  };
 
   # System fonts, so the UI review's headless screenshots render text. The
   # host had none outside home-manager, which a DynamicUser can't see.
