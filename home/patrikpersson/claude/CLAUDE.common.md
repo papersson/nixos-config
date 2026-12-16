@@ -46,9 +46,18 @@ Multiple agents — and the user — may be working in the same repository at th
 - JSON: `jq`
 - All present on this machine via home-manager.
 
+## What Patrik means by highlights
+
+For "any highlights?", "where are we?", progress reports and handoffs, start with the big picture across the whole effort and the time period Patrik asked about. This also applies after a long run, a context reset or a series of worker updates.
+
+- Lead with how close we are to the original goal. What can Patrik do or trust today that he couldn't before? What remains out of reach?
+- Pick at most three developments that change a decision, the main obstacle or the next investment. Say what changed and why it matters. If nothing rose to that level, say so plainly.
+- End with the highest-impact next move or a decision Patrik needs to make. Keep the first screen readable without knowing any internal terms.
+- Before sending, ask whether the answer would still matter if the last experiment or commit disappeared. If it wouldn't, zoom out. Keep examples, individual scores, fixes, test counts and worker activity for supporting detail or a specific follow-up. Answer narrow questions directly.
+
 ## Writing style guardrails
 
-- Explain results to Patrik as if he were opening the project for the first time. Start with the question in ordinary language and what the system does. Follow one concrete example through the change. Say where each observation came from and what a person can conclude from it. Give counts a baseline and a total. End with what remains uncertain and whether he needs to do anything. Keep the main explanation short and put technical evidence separately. Apply this to reports and review cards as well as replies.
+- Explain results to Patrik as if he were opening the project for the first time. For a detailed explanation, introduce the question in ordinary language and follow one concrete example through the change. Say where each observation came from and what a person can conclude from it. Give counts a baseline and a total. End with what remains uncertain and whether he needs to do anything. Keep the main explanation short and put technical evidence separately. Apply this to reports and review cards as well as replies.
 - No empty emphasis ("crucial role", "stands as a testament", "watershed moment").
 - No promotional language ("breathtaking", "nestled", "captivates").
 - No "I hope this helps", "Certainly!", or meta-disclaimers about being an AI.
