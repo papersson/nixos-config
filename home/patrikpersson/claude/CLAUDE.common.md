@@ -19,6 +19,7 @@
 - Search first, read full files second, change third.
 - Verify changes (run the test, type-check, rebuild). Don't assume.
 - Fail fast with clear messages. Don't swallow errors silently.
+- **Run `elicit` first on non-trivial tasks.** At the start of a new thread or agent working on a non-trivial task (unless the prompt already carries an elicited brief), run the `elicit` skill before researching or implementing to shape the brief, then carry out the work (or pause if a decision needs Patrik). When launching a new thread or delegating a non-trivial task, include this instruction unless you already elicited the brief.
 
 ## Verification
 
