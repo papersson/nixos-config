@@ -118,6 +118,15 @@ in
   home.file.".claude/skills/movie-server".source = ./claude/skills/movie-server;
   home.file.".agents/skills/movie-server".source = ./claude/skills/movie-server;
 
+  # visually-explain — needs its sibling bin/film, writable .venv, and
+  # papershop/.cache/tools (film-raster, ffmpeg) from the bootstrapped checkout.
+  # Neither a read-only Nix store copy (papershopSkills) nor skill-only
+  # materialization (sync-plugin-skills) preserves SKILL_ROOT/../../bin.
+  home.file.".claude/skills/visually-explain".source =
+    config.lib.file.mkOutOfStoreSymlink "/home/patrikpersson/Code/papershop/visually-explain/skills/visually-explain";
+  home.file.".agents/skills/visually-explain".source =
+    config.lib.file.mkOutOfStoreSymlink "/home/patrikpersson/Code/papershop/visually-explain/skills/visually-explain";
+
   programs.git = {
     enable = true;
     settings = {
