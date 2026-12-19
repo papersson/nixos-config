@@ -261,6 +261,8 @@ in
 
   systemd.services.tailscaled.serviceConfig = {
     MemoryLow = "256M";
+    Nice = -10;
+    CPUWeight = 1000;
     OOMScoreAdjust = -900;
   };
 
