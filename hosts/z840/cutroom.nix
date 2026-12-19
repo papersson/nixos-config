@@ -65,9 +65,7 @@ in
       ExecStart = "${cutroomServe}/bin/cutroom-serve";
       Restart = "on-failure";
       RestartSec = 3;
-      Nice = -10;
-      CPUWeight = 1000;
-      OOMScoreAdjust = -200;
+      # Slice, Nice, and OOMScoreAdjust are consolidated in hosts/z840/resources.nix.
     };
   };
 

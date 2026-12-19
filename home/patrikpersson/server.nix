@@ -164,6 +164,16 @@ in
       if [ -z "''${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "''${XDG_RUNTIME_DIR:-}/bus" ]; then
         export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
       fi
+      # Dual-socket Xeon guard: uncapped OpenBLAS/OpenMP active spinlocks on
+      # small matrices cause 20-50x slowdowns and load-90+ convoys across sockets.
+      # Leave explicit per-job overrides untouched.
+      : "''${OPENBLAS_NUM_THREADS:=1}"; export OPENBLAS_NUM_THREADS
+      : "''${MKL_NUM_THREADS:=1}"; export MKL_NUM_THREADS
+      : "''${VECLIB_MAXIMUM_THREADS:=1}"; export VECLIB_MAXIMUM_THREADS
+      : "''${NUMEXPR_NUM_THREADS:=4}"; export NUMEXPR_NUM_THREADS
+      : "''${OMP_NUM_THREADS:=4}"; export OMP_NUM_THREADS
+      : "''${OMP_WAIT_POLICY:=PASSIVE}"; export OMP_WAIT_POLICY
+      : "''${LOKY_MAX_CPU_COUNT:=4}"; export LOKY_MAX_CPU_COUNT
     '';
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
@@ -350,19 +360,27 @@ in
 
   programs.tmux.enable = true;
 
-  # User-side cgroup memory/OOM bulkheads + hermetic NixOS environment for
-  # `t3code.service` (paired with hosts/z840/t3code.nix). `t3` itself owns
-  # ~/.config/systemd/user/t3code.service so `t3 update` can rewrite ExecStart
-  # cleanly; Home Manager owns the drop-in alongside it so NixOS paths, nix-ld,
-  # and OOM protection survive every `t3 update` and `nixos-rebuild switch`.
+  # User-side cgroup memory/OOM/CPU bulkheads + hermetic NixOS environment for
+  # `t3code.service` and `rex.service` (paired with hosts/z840/resources.nix and
+  # hosts/z840/t3code.nix). `t3` itself owns ~/.config/systemd/user/t3code.service
+  # so `t3 update` can rewrite ExecStart cleanly; Home Manager owns the drop-ins
+  # alongside it so NixOS paths, nix-ld, cpuset pinning, BLAS/OMP defaults, and
+  # OOM protection survive every `t3 update` and `nixos-rebuild switch`.
   xdg.configFile = {
     "systemd/user.conf.d/90-t3code-protect.conf".text = ''
       [Manager]
       DefaultOOMScoreAdjust=200
+      DefaultEnvironment="OPENBLAS_NUM_THREADS=1" "MKL_NUM_THREADS=1" "VECLIB_MAXIMUM_THREADS=1" "NUMEXPR_NUM_THREADS=4" "OMP_NUM_THREADS=4" "OMP_WAIT_POLICY=PASSIVE" "LOKY_MAX_CPU_COUNT=4"
     '';
     "systemd/user/app.slice.d/90-t3code-protect.conf".text = ''
       [Slice]
       MemoryLow=1536M
+    '';
+    "systemd/user/app-t3code.slice.d/90-cpu-isolation.conf".text = ''
+      [Slice]
+      # Keep physical cores 0-1 (logical CPUs 0-1,20-21) free for interactive.slice
+      # and t3code.service (which lives directly in app.slice, not app-t3code.slice).
+      AllowedCPUs=2-19,22-39
     '';
     "systemd/user/init.scope.d/90-t3code-protect.conf".text = ''
       [Scope]
@@ -371,9 +389,20 @@ in
     "systemd/user/rex.service.d/90-oom-protect.conf".text = ''
       [Service]
       OOMScoreAdjust=-500
+      CPUWeight=20
+      IOWeight=20
+      AllowedCPUs=2-19,22-39
+      Environment="OPENBLAS_NUM_THREADS=1"
+      Environment="MKL_NUM_THREADS=1"
+      Environment="VECLIB_MAXIMUM_THREADS=1"
+      Environment="NUMEXPR_NUM_THREADS=4"
+      Environment="OMP_NUM_THREADS=4"
+      Environment="OMP_WAIT_POLICY=PASSIVE"
+      Environment="LOKY_MAX_CPU_COUNT=4"
     '';
     "systemd/user/t3code.service.d/90-t3code-protect.conf".text = ''
       [Service]
+      Nice=-5
       OOMScoreAdjust=-900
       Environment="TMPDIR=/tank/work/tmp"
       Environment="CLAUDE_CODE_TMPDIR=/tank/work/tmp"
@@ -383,6 +412,13 @@ in
       Environment="NIX_LD_LIBRARY_PATH=/run/current-system/sw/share/nix-ld/lib"
       Environment="CHROME_PATH=${pkgs.chromium}/bin/chromium"
       Environment="AGENT_BROWSER_EXECUTABLE_PATH=${pkgs.chromium}/bin/chromium"
+      Environment="OPENBLAS_NUM_THREADS=1"
+      Environment="MKL_NUM_THREADS=1"
+      Environment="VECLIB_MAXIMUM_THREADS=1"
+      Environment="NUMEXPR_NUM_THREADS=4"
+      Environment="OMP_NUM_THREADS=4"
+      Environment="OMP_WAIT_POLICY=PASSIVE"
+      Environment="LOKY_MAX_CPU_COUNT=4"
     '';
   };
 

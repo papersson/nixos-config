@@ -243,31 +243,6 @@ in
     '';
   };
 
-  # Declarative cgroup memory & OOM bulkheads (the NixOS equivalent of
-  # `t3 service protect`, which cannot write into /etc/systemd/system on NixOS).
-  # Reserves memory for the control plane + SSH/Tailscale and biases the kernel
-  # OOM killer toward runaway agent builds (+200) over the supervisors (-900).
-  systemd.slices.user.sliceConfig.MemoryLow = "2G";
-  systemd.slices."user-1000".sliceConfig.MemoryLow = "2G";
-  systemd.slices.system.sliceConfig.MemoryLow = "512M";
-
-  systemd.services."user@1000" = {
-    overrideStrategy = "asDropin";
-    serviceConfig = {
-      MemoryLow = "2G";
-      OOMScoreAdjust = -900;
-    };
-  };
-
-  systemd.services.tailscaled.serviceConfig = {
-    MemoryLow = "256M";
-    Nice = -10;
-    CPUWeight = 1000;
-    OOMScoreAdjust = -900;
-  };
-
-  systemd.services.sshd.serviceConfig = {
-    MemoryLow = "256M";
-    OOMScoreAdjust = -900;
-  };
+  # System-level cgroup slices, cpuset delegation (`user@1000`), and control-plane
+  # bulkheads (`tailscaled`, `sshd`) are consolidated in hosts/z840/resources.nix.
 }

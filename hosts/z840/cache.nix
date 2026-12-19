@@ -71,11 +71,11 @@ in
     # (tank/nix-build, sync=disabled, no snapshots) is mounted by
     # modules/nixos/zfs-tank.nix.
     build-dir = "/tank/nix-build";
-    # Bound build concurrency on this 20c/40t Xeon. Default `max-jobs = auto`
-    # (40) with `cores = 0` (40) lets concurrent checks oversubscribe CPU to
-    # load 140-192 and trip Vitest's 5s test timeout. 12 x 4 keeps parallel
-    # build throughput high while staying below the contention knee.
-    max-jobs = 12;
+    # Bound build concurrency to ci.slice's 36 AllowedCPUs (hosts/z840/resources.nix).
+    # Default `max-jobs = auto` (40) with `cores = 0` (40) lets concurrent checks
+    # oversubscribe CPU to load 140-192 and trip Vitest's 5s test timeout.
+    # 9 x 4 = 36 keeps parallel build throughput high without oversubscribing ci.slice.
+    max-jobs = 9;
     cores = 4;
   };
 

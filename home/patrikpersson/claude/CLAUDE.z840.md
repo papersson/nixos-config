@@ -16,6 +16,12 @@ The boot NVMe holds the OS, home directory, source and small files. Use the ZFS 
 - Before a large run, check `findmnt -T /tank/work/scratch -no SOURCE` reports `tank/work`, then check `df -h / /tank/work` and the actual output path. If the mount is missing, fix it before staging. Clean up the job's own disposable outputs when it finishes. Preserve other sessions, source files and unique evidence.
 - Keep Studio renders in `/tank/studio`, daemon build scratch in `/tank/nix-build` and irreplaceable material in the backed-up project location or the snapshotted `/tank/archive`. The working dataset has no snapshots. See `~/nixos-config/docs/storage.md`.
 
+## CPU isolation & workload placement
+
+- `z840` reserves 2 complete physical cores on Socket 0 (logical CPUs `0-1,20-21`) for `interactive.slice` (`tailscaled`, `sshd`, `cutroom`, `jellyfin`; `CPUWeight=1000`) and `t3code.service`. Batch pools (`ci.slice`, `app-t3code.slice`, `rex.service`) run on the other 18 physical cores (36 hardware threads, `2-19,22-39`). Verify live isolation anytime with `z840-cpu-audit`.
+- Numerical runtimes default to `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `OMP_NUM_THREADS=4`, `OMP_WAIT_POLICY=PASSIVE`, and `LOKY_MAX_CPU_COUNT=4` in T3/Rex/zsh environments to prevent dual-socket BLAS spinlock convoys. Only raise `OMP_NUM_THREADS` explicitly for a solo job that actually scales across threads.
+- **Workload placement:** Keep high-data-gravity work (Nix CI + Harmonia, Cutroom + 2D renders, local `/tank` data) on `z840`. Route GPU workloads (Blender Cycles 3D, PyTorch/vision embeddings, fine-tuning) to Colab/Modal GPUs instead of running them on the Haswell CPUs. Use remote CPU VMs (e.g. `exe.dev`) when running bursty, isolated CPU swarms whose repo/data are small and portable.
+
 ## Homelab
 
 Personal homelab built around this single strong server, replacing common SaaS dependencies with self-hosted equivalents and building infrastructure skills along the way. Goal arc: media (Jellyfin) → files/backup → an "enterprise" identity stack (Kerberos + LDAP + SSSD) built from upstream components, not appliances.

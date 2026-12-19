@@ -128,6 +128,7 @@ in
   imports = [
     ./hardware-configuration.nix
     ../../modules/nixos/zfs-tank.nix
+    ./resources.nix
     ./cache.nix
     ./ci.nix
     ./agent-check.nix

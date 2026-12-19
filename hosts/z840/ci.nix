@@ -64,9 +64,10 @@ in
     # flake's darwin and aarch64 checks are left to their own machines.
     buildSystems = [ "x86_64-linux" ];
     evalSystems = [ "x86_64-linux" ];
-    # Match nix.settings.max-jobs (default null = CPU count = 40) so a burst of
-    # PR pushes doesn't pile 40 concurrent nix builds onto the daemon.
-    buildConcurrency = 12;
+    # Match nix.settings.max-jobs (9 x 4 cores = 36 threads, matching ci.slice's
+    # 36 AllowedCPUs in resources.nix) so a burst of PR pushes doesn't pile 40
+    # concurrent nix builds onto the daemon or oversubscribe ci.slice.
+    buildConcurrency = 9;
     evalWorkerCount = 4;
     evalMaxMemorySize = 4096;
 
@@ -84,16 +85,7 @@ in
     };
   };
 
-  # Give CI (nix-daemon, nixbot, GitHub runners) work-conserving CPU and IO
-  # priority over background batch jobs in user.slice (pytest, PyTorch, agent
-  # runs): user.slice still uses 100% of CPU when CI is idle, while CI gets
-  # ~89% (800 vs user.slice's default 100) under contention. Top-level slice so
-  # CPUWeight compares directly against user.slice and system.slice.
-  systemd.slices.ci.sliceConfig = {
-    CPUWeight = 800;
-    IOWeight = 500;
-  };
-
+  # Slice policy (CPUWeight, IOWeight, AllowedCPUs) lives in hosts/z840/resources.nix.
   systemd.services.nix-daemon.serviceConfig.Slice = "ci.slice";
 
   # Let effects call the pkey syscalls. The nixbot module's syscall filter
