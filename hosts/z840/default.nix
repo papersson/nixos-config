@@ -134,6 +134,7 @@ in
     ./github-runner.nix
     ./android.nix
     ./t3code.nix
+    ./cutroom.nix
   ];
 
   # Standard systemd-boot — no Secure Boot / Lanzaboote on this workstation.
