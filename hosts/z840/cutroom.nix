@@ -3,8 +3,10 @@
 # Cutroom: always-on dailies review, diffing, and decision web app for
 # `visually-explain` on z840.
 #
-#   - Binds to 127.0.0.1:8768 (never exposed on raw LAN) and publishes over
-#     Tailscale HTTPS on :8445 (`https://z840.tail7bf5b7.ts.net:8445/`,
+#   - Listens on 0.0.0.0:8768 (blocked on raw LAN by nixos-fw; reachable directly
+#     over the trusted `tailscale0` interface at `http://100.77.126.122:8768/`
+#     with no MagicDNS/DoH dependency, matching `t3code.nix` on `:3773`) and also
+#     publishes over Tailscale HTTPS on :8445 (`https://z840.tail7bf5b7.ts.net:8445/`,
 #     tailnet-only, never Funnel), alongside nixbot (:443) and T3 Code (:8444).
 #   - Serves shoots under `/tank/work/scratch/visually-explain` with live SSE
 #     auto-refresh (`/api/events`) and per-film Feedback ready hooks.
@@ -40,7 +42,7 @@ let
       export PYTHONPATH="$app_dir''${PYTHONPATH:+:$PYTHONPATH}"
       export TMPDIR="''${TMPDIR:-/tank/work/tmp}"
       mkdir -p "$TMPDIR"
-      exec python3 -m film.cutroom serve --host 127.0.0.1 --port 8768 "$@"
+      exec python3 -m film.cutroom serve --host 0.0.0.0 --port 8768 "$@"
     '';
   };
 in
