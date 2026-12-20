@@ -136,6 +136,7 @@ in
     ./android.nix
     ./t3code.nix
     ./cutroom.nix
+    ./home-assistant.nix
   ];
 
   # Standard systemd-boot — no Secure Boot / Lanzaboote on this workstation.
