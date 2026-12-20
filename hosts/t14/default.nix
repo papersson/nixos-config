@@ -103,7 +103,26 @@
     # sbctl enroll-keys, sbctl status/verify); the lanzaboote module
     # itself isn't imported until keys are enrolled in firmware.
     sbctl
+
+    # Age key tooling alongside sops (home-manager) so key generation and
+    # encryption never require a temporary nix shell.
+    age
   ];
+
+  # 1Password CLI (`op`) + desktop app with Polkit integration so Touch/PAM
+  # unlock, SSH agent, and Zen Browser extension handoff work seamlessly.
+  programs._1password.enable = true;
+  programs._1password-gui = {
+    enable = true;
+    polkitPolicyOwners = [ "patrikpersson" ];
+  };
+  environment.etc."1password/custom_allowed_browsers" = {
+    text = ''
+      zen
+      zen-bin
+    '';
+    mode = "0755";
+  };
 
   # Keep /etc/nixos writable by the primary user so editing the flake
   # doesn't require sudo. Rebuilds still need sudo (nixos-rebuild switch).
