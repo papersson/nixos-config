@@ -174,6 +174,11 @@ in
       : "''${OMP_NUM_THREADS:=4}"; export OMP_NUM_THREADS
       : "''${OMP_WAIT_POLICY:=PASSIVE}"; export OMP_WAIT_POLICY
       : "''${LOKY_MAX_CPU_COUNT:=4}"; export LOKY_MAX_CPU_COUNT
+      # Optional Gemini Decision 2 pre-filter for `worklog triage` (z840-only;
+      # decrypts personal-tier key on demand, never written to Nix store).
+      if [ -z "''${WORKLOG_GEMINI_KEY_CMD:-}" ] && [ -f /home/patrikpersson/Code/football-analytics/secrets/personal/env.enc.yaml ]; then
+        export WORKLOG_GEMINI_KEY_CMD="sops -d --extract '[\"GEMINI_API_KEY\"]' /home/patrikpersson/Code/football-analytics/secrets/personal/env.enc.yaml"
+      fi
     '';
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
@@ -399,6 +404,7 @@ in
       Environment="OMP_NUM_THREADS=4"
       Environment="OMP_WAIT_POLICY=PASSIVE"
       Environment="LOKY_MAX_CPU_COUNT=4"
+      Environment="WORKLOG_GEMINI_KEY_CMD=sops -d --extract '[\"GEMINI_API_KEY\"]' /home/patrikpersson/Code/football-analytics/secrets/personal/env.enc.yaml"
     '';
     "systemd/user/t3code.service.d/90-t3code-protect.conf".text = ''
       [Service]
@@ -419,6 +425,7 @@ in
       Environment="OMP_NUM_THREADS=4"
       Environment="OMP_WAIT_POLICY=PASSIVE"
       Environment="LOKY_MAX_CPU_COUNT=4"
+      Environment="WORKLOG_GEMINI_KEY_CMD=sops -d --extract '[\"GEMINI_API_KEY\"]' /home/patrikpersson/Code/football-analytics/secrets/personal/env.enc.yaml"
     '';
   };
 
@@ -438,6 +445,7 @@ in
     # frames as full Chromium, about a fifth faster and lighter per worker.
     # Its own download won't run on NixOS, so hand it the Nix build.
     STUDIO_BROWSER = "${pkgs.unstable.playwright-driver.passthru.components.chromium-headless-shell}/chrome-headless-shell-linux64/chrome-headless-shell";
+    WORKLOG_GEMINI_KEY_CMD = ''sops -d --extract '["GEMINI_API_KEY"]' /home/patrikpersson/Code/football-analytics/secrets/personal/env.enc.yaml'';
   };
 
   home.packages = with pkgs; [
