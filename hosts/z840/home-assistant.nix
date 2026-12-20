@@ -46,6 +46,111 @@ let
     '';
   };
 
+  homeOpsDashboard = pkgs.writeText "home-ops-dashboard.yaml" (builtins.toJSON {
+    title = "Home & z840";
+    views = [
+      {
+        title = "Home & z840";
+        path = "home-ops";
+        type = "masonry";
+        cards = [
+          {
+            type = "gauge";
+            entity = "sensor.z840_root_disk_used";
+            name = "z840 NVMe Root (/)";
+            min = 0;
+            max = 100;
+            needle = true;
+            severity = {
+              green = 0;
+              yellow = 75;
+              red = 85;
+            };
+          }
+          {
+            type = "entities";
+            title = "z840 & Uptime";
+            show_header_toggle = false;
+            entities = [
+              { entity = "sensor.z840_tank_health"; name = "ZFS Tank Health"; }
+              { entity = "sensor.z840_tank_free"; name = "ZFS Tank Free"; }
+              { entity = "binary_sensor.study_lindenphysio_com"; name = "study.lindenphysio.com"; }
+              { entity = "binary_sensor.jellyfin_service"; name = "Jellyfin"; }
+              { entity = "binary_sensor.seerr_service"; name = "Seerr"; }
+              { entity = "binary_sensor.cutroom_service"; name = "Cutroom"; }
+              { entity = "binary_sensor.t3_code_service"; name = "T3 Code"; }
+              { entity = "binary_sensor.192_168_1_1"; name = "Router (OpenWrt)"; }
+            ];
+          }
+          {
+            type = "entities";
+            title = "Downloads & PS5";
+            show_header_toggle = false;
+            entities = [
+              { entity = "binary_sensor.192_168_1_112"; name = "PlayStation 5"; }
+              { entity = "switch.qbittorrent_alternative_speed"; name = "qBittorrent Throttle (10 KB/s)"; }
+              { entity = "sensor.qbittorrent_connection_status"; name = "VPN Connection"; }
+              { entity = "sensor.qbittorrent_status"; name = "Status"; }
+              { entity = "sensor.qbittorrent_active_torrents"; name = "Active Torrents"; }
+              { entity = "sensor.qbittorrent_download_speed"; name = "Download Speed"; }
+              { entity = "sensor.qbittorrent_errored_torrents"; name = "Errored Torrents"; }
+              { entity = "sensor.sonarr_upcoming"; name = "Sonarr Upcoming"; }
+            ];
+          }
+          {
+            type = "entities";
+            title = "Apartment Lights";
+            show_header_toggle = true;
+            entities = [
+              { entity = "light.kontor"; name = "Kontor"; }
+              { entity = "light.kok_bank"; name = "Kök Bänk"; }
+              { entity = "light.kok_fonster"; name = "Kök Fönster"; }
+              { entity = "light.vardagsrum"; name = "Vardagsrum"; }
+              { entity = "light.hall"; name = "Hall"; }
+              { entity = "light.sovrum"; name = "Sovrum"; }
+            ];
+          }
+          {
+            type = "entities";
+            title = "Quick Scenes";
+            show_header_toggle = false;
+            entities = [
+              { entity = "scene.office_concentrate"; name = "Office Concentrate"; }
+              { entity = "scene.home_relax"; name = "Home Relax"; }
+              { entity = "scene.home_rest"; name = "Home Rest"; }
+            ];
+          }
+          {
+            type = "weather-forecast";
+            entity = "weather.forecast_malmo";
+            name = "Malmö";
+          }
+          {
+            type = "entities";
+            title = "Active Automations";
+            show_header_toggle = false;
+            entities = [
+              { entity = "automation.ps5_on_throttle_qbittorrent"; secondary_info = "last-triggered"; }
+              { entity = "automation.ps5_off_restore_qbittorrent_speed"; secondary_info = "last-triggered"; }
+              { entity = "automation.qbittorrent_download_finished_notify"; secondary_info = "last-triggered"; }
+              { entity = "automation.qbittorrent_vpn_error_alert"; secondary_info = "last-triggered"; }
+              { entity = "automation.z840_disk_space_alert"; secondary_info = "last-triggered"; }
+              { entity = "automation.z840_zfs_tank_unhealthy_alert"; secondary_info = "last-triggered"; }
+              { entity = "automation.service_down_alert"; secondary_info = "last-triggered"; }
+              { entity = "automation.webhook_z840_notify_notify_patrik"; secondary_info = "last-triggered"; }
+              { entity = "automation.hue_dimmer_long_press_off_all_lights_off"; secondary_info = "last-triggered"; }
+              { entity = "automation.hue_swedish_winter_warm_down_active_lights_only"; secondary_info = "last-triggered"; }
+              { entity = "automation.ps5_on_after_sunset_dim_living_room"; secondary_info = "last-triggered"; }
+              { entity = "automation.ps5_off_restore_living_room_light"; secondary_info = "last-triggered"; }
+              { entity = "automation.everyone_away_all_lights_off_enable_once_both_tracked"; secondary_info = "last-triggered"; }
+              { entity = "automation.arrive_home_after_dark_hall_living_room_on_if_dark"; secondary_info = "last-triggered"; }
+            ];
+          }
+        ];
+      }
+    ];
+  });
+
   httpCheck = name: uniqueId: url: {
     name = name;
     unique_id = uniqueId;
@@ -441,7 +546,255 @@ in
             }
           ];
         }
+        {
+          id = "hue_dimmer_goodnight_all_off";
+          alias = "Hue dimmer long-press off -> all lights off";
+          mode = "single";
+          triggers = [
+            {
+              trigger = "state";
+              entity_id = "event.hue_dimmer_switch_1_button_4";
+            }
+          ];
+          conditions = [
+            {
+              condition = "template";
+              value_template = "{{ state_attr('event.hue_dimmer_switch_1_button_4', 'event_type') == 'long_press' }}";
+            }
+          ];
+          actions = [
+            {
+              action = "light.turn_off";
+              target.entity_id = "light.home";
+              data.transition = 2;
+            }
+          ];
+        }
+        {
+          id = "hue_evening_warm_down";
+          alias = "Hue Swedish winter warm-down (active lights only)";
+          mode = "single";
+          triggers = [
+            {
+              trigger = "sun";
+              event = "sunset";
+              offset = "-00:15:00";
+              id = "dusk";
+            }
+            {
+              trigger = "time";
+              at = "21:00:00";
+              id = "night";
+            }
+          ];
+          variables = {
+            active_lights = "{{ ['light.kontor', 'light.kok_bank', 'light.kok_fonster', 'light.vardagsrum', 'light.hall'] | select('is_state', 'on') | list }}";
+          };
+          conditions = [
+            {
+              condition = "template";
+              value_template = "{{ active_lights | length > 0 }}";
+            }
+          ];
+          actions = [
+            {
+              choose = [
+                {
+                  conditions = [
+                    {
+                      condition = "trigger";
+                      id = "dusk";
+                    }
+                  ];
+                  sequence = [
+                    {
+                      action = "light.turn_on";
+                      target.entity_id = "{{ active_lights }}";
+                      data = {
+                        color_temp_kelvin = 2700;
+                        transition = 60;
+                      };
+                    }
+                  ];
+                }
+                {
+                  conditions = [
+                    {
+                      condition = "trigger";
+                      id = "night";
+                    }
+                  ];
+                  sequence = [
+                    {
+                      action = "light.turn_on";
+                      target.entity_id = "{{ active_lights }}";
+                      data = {
+                        color_temp_kelvin = 2300;
+                        brightness_pct = 50;
+                        transition = 60;
+                      };
+                    }
+                  ];
+                }
+              ];
+            }
+          ];
+        }
+        {
+          id = "hue_ps5_gaming_dim";
+          alias = "PS5 on after sunset -> dim living room";
+          mode = "single";
+          triggers = [
+            {
+              trigger = "state";
+              entity_id = "binary_sensor.192_168_1_112";
+              to = "on";
+              for = "00:00:15";
+            }
+          ];
+          conditions = [
+            {
+              condition = "state";
+              entity_id = "sun.sun";
+              state = "below_horizon";
+            }
+            {
+              condition = "state";
+              entity_id = "light.vardagsrum";
+              state = "on";
+            }
+          ];
+          actions = [
+            {
+              action = "light.turn_on";
+              target.entity_id = "light.vardagsrum";
+              data = {
+                brightness_pct = 25;
+                color_temp_kelvin = 2400;
+                transition = 5;
+              };
+            }
+          ];
+        }
+        {
+          id = "hue_ps5_gaming_restore";
+          alias = "PS5 off -> restore living room light";
+          mode = "single";
+          triggers = [
+            {
+              trigger = "state";
+              entity_id = "binary_sensor.192_168_1_112";
+              to = "off";
+              for = "00:02:00";
+            }
+          ];
+          conditions = [
+            {
+              condition = "state";
+              entity_id = "light.vardagsrum";
+              state = "on";
+            }
+            {
+              condition = "time";
+              before = "23:30:00";
+            }
+          ];
+          actions = [
+            {
+              action = "light.turn_on";
+              target.entity_id = "light.vardagsrum";
+              data = {
+                brightness_pct = 65;
+                color_temp_kelvin = 2600;
+                transition = 3;
+              };
+            }
+          ];
+        }
+        {
+          id = "hue_away_all_off";
+          alias = "Everyone away -> all lights off (enable once both tracked)";
+          initial_state = false;
+          mode = "single";
+          triggers = [
+            {
+              trigger = "numeric_state";
+              entity_id = "zone.home";
+              below = 1;
+              for = "00:05:00";
+            }
+          ];
+          actions = [
+            {
+              action = "light.turn_off";
+              target.entity_id = "light.home";
+              data.transition = 3;
+            }
+          ];
+        }
+        {
+          id = "hue_welcome_home_after_dark";
+          alias = "Arrive home after dark -> hall & living room on (if dark)";
+          mode = "single";
+          triggers = [
+            {
+              trigger = "state";
+              entity_id = "person.patrik";
+              from = "not_home";
+              to = "home";
+            }
+          ];
+          conditions = [
+            {
+              condition = "state";
+              entity_id = "sun.sun";
+              state = "below_horizon";
+            }
+            {
+              condition = "state";
+              entity_id = "light.hall";
+              state = "off";
+            }
+            {
+              condition = "state";
+              entity_id = "light.vardagsrum";
+              state = "off";
+            }
+          ];
+          actions = [
+            {
+              action = "light.turn_on";
+              target.entity_id = "light.hall";
+              data = {
+                brightness_pct = 60;
+                color_temp_kelvin = 2700;
+                transition = 3;
+              };
+            }
+            {
+              action = "light.turn_on";
+              target.entity_id = "light.vardagsrum";
+              data = {
+                brightness_pct = 45;
+                color_temp_kelvin = 2600;
+                transition = 3;
+              };
+            }
+          ];
+        }
       ];
+
+      # Clean, Nix-managed ops + home dashboard in the sidebar (Overview remains UI-editable).
+      lovelace = {
+        mode = "storage";
+        dashboards."home-ops" = {
+          mode = "yaml";
+          title = "Home & z840";
+          icon = "mdi:home-analytics";
+          show_in_sidebar = true;
+          filename = "dashboards/home-ops.yaml";
+        };
+      };
 
       # Keep UI-editable automations/scripts/scenes working alongside Nix-managed ones.
       "automation ui" = "!include automations.yaml";
@@ -452,6 +805,8 @@ in
 
   # Ensure included YAML files exist before HA starts on a fresh state dir.
   systemd.tmpfiles.rules = [
+    "d /var/lib/hass/dashboards 0755 hass hass -"
+    "L+ /var/lib/hass/dashboards/home-ops.yaml - - - - ${homeOpsDashboard}" 
     "f /var/lib/hass/automations.yaml 0644 hass hass - []"
     "f /var/lib/hass/scripts.yaml 0644 hass hass - {}"
     "f /var/lib/hass/scenes.yaml 0644 hass hass - []"
