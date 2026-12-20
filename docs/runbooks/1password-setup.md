@@ -7,8 +7,8 @@ Single source of truth for Patrik's credential architecture across `carbon` (mac
 | Tier | Credentials | Store | Agent access |
 |---|---|---|---|
 | **1. Human & Household** | Websites, Gmail, Google Workspace, banking, AWS root + MFA, Mullvad 16-digit account, passkeys, TOTP 2FA, Jellyfin/HA user logins | **1Password** (`Personal` vault; plus `Shared` if upgraded to Families) | **None.** 1Password Service Accounts are structurally blocked from `Personal` and default `Shared` vaults. |
-| **2. Break-Glass & Root Keys** | Master `age` private keys (`~/.config/sops/age/keys.txt`), SSH private key backup, LUKS/disk recovery codes | **1Password** custom `Infra-Root` vault (no Service Account) + printed **Emergency Kit PDF** | **None.** |
-| **3. Agent & Dev Runtime Secrets** | Jellyfin API key, Home Assistant long-lived token, ElevenLabs / Gemini / OpenAI dev API keys, narrow project tokens | **1Password** custom `Agent-z840` vault + **1Password Environments** (per project) | **Scoped only.** `z840` gets a read-only Service Account limited to `Agent-z840`. Mac/`t14` use Touch ID / Polkit via Environments MCP or `op run`. |
+| **2. Infra & Root Keys** | Master `age` private keys (`~/.config/sops/age/keys.txt`), SSH keys, Cloudflare/AWS/Vercel/Tailscale/Mullvad infra credentials | **1Password** custom `Infra-Root` vault + printed **Emergency Kit PDF** | **Read/Write (`z840-agents`)** — owner opted to grant agents full infra autonomy. |
+| **3. Agent & Dev Runtime Secrets** | Jellyfin API key, Home Assistant long-lived token, ElevenLabs / Gemini / OpenAI dev API keys, narrow project tokens | **1Password** custom `Agent-z840` vault + **1Password Environments** (per project) | **Read/Write (`z840-agents`)** on `z840`; Touch ID / Polkit via Environments MCP or `op run` on Mac/`t14`. |
 | **4. Host & Boot-Time Secrets** | `t14` Wi-Fi PSK, `z840` Mullvad WireGuard `.conf`, `nixbot` GitHub App, ACME DNS token, `z840`'s `OP_SERVICE_ACCOUNT_TOKEN` | **`sops-nix`** (`secrets/*.yaml` decrypted via host SSH-derived age key) | Unchanged (`arr-apikey` stays for local `0700` *arr XMLs). |
 
 ## 2. Day-1 account & vault setup (~10 min)

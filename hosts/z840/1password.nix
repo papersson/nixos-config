@@ -3,12 +3,13 @@
 # Scoped, headless 1Password CLI access for AI agents on z840.
 #
 # Security boundary:
-#   - z840 runs agents with passwordless root, so Patrik's Personal vault and
-#     Infra-Root vault must NEVER be unlocked here.
-#   - Instead, `op-agent` authenticates with a single read-only 1Password
-#     Service Account token scoped exclusively to the custom `Agent-z840` vault
-#     (1Password's server protocol forbids Service Accounts from accessing
+#   - Patrik's built-in `Personal` vault stays structurally unreachable from
+#     z840 (1Password's server protocol forbids Service Accounts from accessing
 #     Personal/Private or default Shared vaults).
+#   - `op-agent` authenticates with the `z840-agents` 1Password Service Account
+#     token (read/write on custom vaults `Agent-z840` and `Infra-Root`, per
+#     owner preference so agents can manage homelab and infra credentials
+#     autonomously).
 #   - The token itself is sealed via sops-nix in `secrets/z840-1password.yaml`
 #     (decrypted to `/run/secrets/1password/service_account_token`, owned by
 #     patrikpersson, mode 0400). Before that file exists, `hasSecret` stays

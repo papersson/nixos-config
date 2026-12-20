@@ -44,8 +44,8 @@ creation_rules:
       - age:
           - *user_persson
           - *host_z840
-  # Read-only 1Password Service Account token scoped exclusively to the
-  # Agent-z840 vault (hosts/z840/1password.nix). Written by
+  # 1Password Service Account token (`z840-agents`, scoped to custom vaults
+  # Agent-z840 + Infra-Root; hosts/z840/1password.nix). Written by
   # scripts/seal-1password-token.sh.
   - path_regex: secrets/z840-1password\.yaml$
     key_groups:
