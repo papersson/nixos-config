@@ -45,6 +45,33 @@ let
     '';
   };
 
+  haGrocery = pkgs.writeShellApplication {
+    name = "ha-grocery";
+    runtimeInputs = [ pkgs.curl pkgs.jq ];
+    text = ''
+      spec=""
+      if [ "''${1:-}" = "--spec" ]; then
+        if [ "$#" -lt 3 ]; then
+          echo "usage: ha-grocery [--spec <note>] <item> [item ...]" >&2
+          exit 2
+        fi
+        spec="$2"
+        shift 2
+      fi
+      if [ "$#" -lt 1 ]; then
+        echo "usage: ha-grocery [--spec <note>] <item> [item ...]" >&2
+        exit 2
+      fi
+      for item in "$@"; do
+        payload=$(jq -n --arg i "$item" --arg d "$spec" '{item: $i, description: $d}')
+        curl -sf --max-time 10 -X POST \
+          -H "Content-Type: application/json" \
+          -d "$payload" \
+          http://127.0.0.1:8123/api/webhook/z840_grocery >/dev/null
+      done
+    '';
+  };
+
   homeOpsDashboard = pkgs.writeText "home-ops-dashboard.yaml" (builtins.toJSON {
     title = "Home & z840";
     views = [
@@ -120,6 +147,11 @@ let
             ];
           }
           {
+            type = "todo-list";
+            entity = "todo.home";
+            title = "Groceries (Bring!)";
+          }
+          {
             type = "weather-forecast";
             entity = "weather.forecast_malmo";
             name = "Malmö";
@@ -161,11 +193,26 @@ let
   };
 in
 {
-  environment.systemPackages = [ haNotify ];
+  environment.systemPackages = [ haNotify haGrocery ];
 
   services.home-assistant = {
     enable = true;
     openFirewall = false;
+
+    # Backport bring-api 1.1.2's optional Content fields into 1.1.1 so Bring!'s
+    # 2026 activity timeline (`content: {}`) does not crash deserialization.
+    package = pkgs.home-assistant.override {
+      packageOverrides = _self: super: {
+        bring-api = super.bring-api.overridePythonAttrs (old: {
+          postPatch = (old.postPatch or "") + ''
+            substituteInPlace bring_api/types.py \
+              --replace-fail \
+                $'    urgent: bool\n    convenient: bool\n    discounted: bool' \
+                $'    urgent: bool | None = False\n    convenient: bool | None = False\n    discounted: bool | None = False\n    uuid: str | None = None\n    source: str | None = None\n    companyBrn: str | None = None\n    newItemSection: str | None = None\n    newItemIcon: str | None = None\n    activeFrom: datetime | None = None\n    activeTo: datetime | None = None'
+          '';
+        });
+      };
+    };
 
     extraComponents = [
       # Core, discovery, companion apps, AI/MCP
@@ -313,6 +360,73 @@ in
                 title = "{{ title | default('Home Assistant') }}";
                 message = "{{ message }}";
               };
+            }
+          ];
+        };
+
+        add_grocery_item = {
+          alias = "Add grocery item to Bring! (deduplicated)";
+          mode = "queued";
+          max = 30;
+          fields = {
+            item = {
+              description = "Item name to add to Bring! Home list";
+              example = "Olive oil";
+            };
+            description = {
+              description = "Optional Bring! specification (quantity/brand)";
+              example = "500 ml";
+            };
+          };
+          sequence = [
+            {
+              action = "todo.get_items";
+              target.entity_id = "todo.home";
+              data.status = "needs_action";
+              response_variable = "grocery_list";
+            }
+            {
+              variables = {
+                wanted = "{{ item | default('') | trim }}";
+                wanted_lower = "{{ wanted | lower }}";
+                existing_lower = "{{ grocery_list['todo.home']['items'] | map(attribute='summary') | map('trim') | map('lower') | list }}";
+                spec = "{{ description | default('') | trim }}";
+              };
+            }
+            {
+              condition = "template";
+              value_template = "{{ wanted | length > 0 and wanted_lower not in existing_lower }}";
+            }
+            {
+              choose = [
+                {
+                  conditions = [
+                    {
+                      condition = "template";
+                      value_template = "{{ spec | length > 0 }}";
+                    }
+                  ];
+                  sequence = [
+                    {
+                      action = "todo.add_item";
+                      target.entity_id = "todo.home";
+                      data = {
+                        item = "{{ wanted }}";
+                        description = "{{ spec }}";
+                      };
+                    }
+                  ];
+                }
+              ];
+              default = [
+                {
+                  action = "todo.add_item";
+                  target.entity_id = "todo.home";
+                  data = {
+                    item = "{{ wanted }}";
+                  };
+                }
+              ];
             }
           ];
         };
@@ -551,6 +665,29 @@ in
           ];
         }
         {
+          id = "z840_webhook_grocery";
+          alias = "Webhook z840_grocery -> add to Bring! (deduplicated)";
+          mode = "queued";
+          max = 30;
+          triggers = [
+            {
+              trigger = "webhook";
+              webhook_id = "z840_grocery";
+              allowed_methods = [ "POST" ];
+              local_only = true;
+            }
+          ];
+          actions = [
+            {
+              action = "script.add_grocery_item";
+              data = {
+                item = "{{ trigger.json.item | default('') }}";
+                description = "{{ trigger.json.description | default('') }}";
+              };
+            }
+          ];
+        }
+        {
           id = "hue_dimmer_goodnight_all_off";
           alias = "Hue dimmer long-press off -> all lights off";
           mode = "single";
@@ -738,6 +875,10 @@ in
               entity_id = "light.vardagsrum";
               state = "on";
             }
+            {
+              condition = "template";
+              value_template = "{{ state_attr('media_player.living_room_tv', 'app_name') not in ['Spotify', 'YouTube Music', 'Tidal', 'Apple Music', 'SoundCloud'] and not state_attr('media_player.living_room_tv', 'media_artist') }}";
+            }
           ];
           actions = [
             {
@@ -777,6 +918,10 @@ in
             {
               condition = "time";
               before = "23:30:00";
+            }
+            {
+              condition = "template";
+              value_template = "{{ trigger.from_state is not none and trigger.from_state.attributes.get('app_name') not in ['Spotify', 'YouTube Music', 'Tidal', 'Apple Music', 'SoundCloud'] and not trigger.from_state.attributes.get('media_artist') }}";
             }
           ];
           actions = [
