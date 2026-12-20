@@ -19,6 +19,15 @@
 - **Never print raw secrets** to stdout, chat, or shell history — inject via `op-agent run` / `op-agent inject`, and pass new secrets over stdin JSON. Never call `op-agent` in a polling loop (1,000 req/day Service Account cap).
 - **Boundaries:** boot/daemon secrets stay in `sops-nix`; one-off `Personal` secrets come through T3 `request_secret`, never chat. Runbook: `~/nixos-config/docs/runbooks/1password-setup.md`.
 
+## Browser automation & handoff
+
+- **Daily browser:** Google Chrome across `carbon`, `t14`, and `Pixel 10 Pro` (with vertical tabs and 1Password as the sole password/passkey manager). Profiles are isolated by identity: `Patrik` (personal), `Work` (Falck / `perssontech.com`), and `Frida` (local on `carbon`).
+- **Three harness-agnostic automation roles** (identical across Claude Code, Codex, and Antigravity in T3 Code):
+  1. **Live signed-in browser (`carbon`):** Use `chrome-devtools` MCP (`--autoConnect`) or `agent-browser --auto-connect` against Chrome 144+'s `chrome://inspect/#remote-debugging` toggle. If running on `z840`, delegate live-browser tasks to `carbon` via T3 `delegate_task` instead of failing locally. Navigate and fill forms up to BankID, MitID, payment, or destructive confirmation buttons, then stop and hand off to Patrik.
+  2. **Dev servers & shared interactive sandboxes:** Use T3 Code `preview_*` (with named `profileId` when non-personal logins should persist). Never shares cookies with Patrik's personal Chrome or `Personal` 1Password vault.
+  3. **Unattended headless checks, tests & Studio renders:** Use `agent-browser --session <unique>` (always close when done; isolated binary + 5-min idle timeout), Playwright / Bombadil for tests, and `STUDIO_BROWSER` for renders.
+- **Banned workarounds:** Never read macOS Keychain (`Safe Storage`), copy Chrome/Dia/Arc `Default/Cookies` SQLite files, or ask for `Get cookies.txt LOCALLY`. When headless `agent-browser` hits Cloudflare Turnstile, Akamai, PerimeterX, or Google Sign-In blocks, stop retrying immediately — use an official API/CLI or escalate once to `carbon`'s live Chrome.
+
 ## Working style
 
 - Direct. Concise. Lead with the most important info.

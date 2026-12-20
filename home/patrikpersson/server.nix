@@ -418,6 +418,8 @@ in
       Environment="NIX_LD_LIBRARY_PATH=/run/current-system/sw/share/nix-ld/lib"
       Environment="CHROME_PATH=${pkgs.chromium}/bin/chromium"
       Environment="AGENT_BROWSER_EXECUTABLE_PATH=${pkgs.chromium}/bin/chromium"
+      Environment="AGENT_BROWSER_IDLE_TIMEOUT_MS=300000"
+      Environment="STUDIO_BROWSER=${pkgs.unstable.playwright-driver.passthru.components.chromium-headless-shell}/chrome-headless-shell-linux64/chrome-headless-shell"
       Environment="OPENBLAS_NUM_THREADS=1"
       Environment="MKL_NUM_THREADS=1"
       Environment="VECLIB_MAXIMUM_THREADS=1"
@@ -441,6 +443,7 @@ in
     # agent-browser's `install` downloads a Chrome-for-Testing binary that
     # won't run on NixOS (no FHS dynamic linker); point it at nix chromium.
     AGENT_BROWSER_EXECUTABLE_PATH = "${pkgs.chromium}/bin/chromium";
+    AGENT_BROWSER_IDLE_TIMEOUT_MS = "300000";
     # Studio renders with Chrome's headless shell when it finds one: the same
     # frames as full Chromium, about a fifth faster and lighter per worker.
     # Its own download won't run on NixOS, so hand it the Nix build.
@@ -466,6 +469,7 @@ in
     })
     unstable.agent-browser
     chromium
+    xvfb-run
     antigravity-cli
     # Media tooling for Studio film work run by agents outside Studio's own env
     # (tools/*.py, make-clips.sh): python with numpy + Pillow, ffmpeg, sox.

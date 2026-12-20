@@ -45,14 +45,14 @@ Individual and Families accounts allow **1,000 reads/hr** and **1,000 requests/d
 - **Pixel 10 Pro (Android):** Install 1Password → set as Android Autofill & Credential Manager provider so passwords and passkeys sync across apps and Chrome.
 - **Mac (`carbon`):**
   1. Install 1Password desktop app + `1password-cli` (`op`), enable Touch ID unlock.
-  2. Install the 1Password Chrome Web Store extension in **Dia** (and Chrome). Enable **Settings → Browser → Connect with 1Password in the browser** and test **Add Browser** for Dia (if Dia's signature blocks desktop handoff, use standalone extension unlock or `DiaTweaks`).
-  3. Turn off built-in browser password saving in Dia and Chrome.
+  2. Use **Google Chrome** as the daily browser (vertical tabs enabled; three profiles: `Patrik`, `Work`, `Frida`). Install the 1Password Chrome Web Store extension and enable **Settings → Browser → Connect with 1Password in the browser**.
+  3. Turn off Chrome's built-in password/passkey saving (`chrome://settings/passwords`) and macOS **System Settings → General → AutoFill & Passwords** so 1Password owns all passwords and passkeys cleanly.
   4. Optional for local dev agents: enable **Settings → Developer → Integrate with MCP clients** in 1Password desktop app to use the official **1Password Environments MCP server** (exposes secret *names* and mounts virtual in-memory `.env` files after Touch ID approval, never returning secret values to the model).
   5. Fix the macOS `sops` default-path mismatch by adding to `~/.zshrc` on `carbon`:
      ```zsh
      export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
      ```
-- **NixOS laptop (`t14`):** `hosts/t14/default.nix` already declares `programs._1password`, `programs._1password-gui` (with `polkitPolicyOwners`), and `/etc/1password/custom_allowed_browsers` for Zen Browser. Run `nh os switch` on `t14`, log out/in, install the 1Password Firefox extension in Zen, disable Zen's built-in password manager, and bind Quick Access (`Ctrl+Shift+Space`).
+- **NixOS laptop (`t14`):** `hosts/t14/default.nix` declares `programs._1password` and `programs._1password-gui` (with `polkitPolicyOwners`), and `home/patrikpersson/default.nix` installs Google Chrome (`pkgs.google-chrome`) with the 1Password extension declaratively. Run `nh os switch` on `t14`, log out/in, disable Chrome's built-in password manager, and bind Quick Access (`Ctrl+Shift+Space`).
 
 ## 5. Three-phase password migration (no weekend marathon)
 

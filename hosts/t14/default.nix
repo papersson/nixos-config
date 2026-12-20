@@ -109,19 +109,13 @@
     age
   ];
 
-  # 1Password CLI (`op`) + desktop app with Polkit integration so Touch/PAM
-  # unlock, SSH agent, and Zen Browser extension handoff work seamlessly.
+  # 1Password CLI (`op`) + desktop app with Polkit integration so PAM
+  # unlock, SSH agent, and Google Chrome extension handoff work seamlessly.
+  # Google Chrome is in 1Password Linux's built-in allowed browser list.
   programs._1password.enable = true;
   programs._1password-gui = {
     enable = true;
     polkitPolicyOwners = [ "patrikpersson" ];
-  };
-  environment.etc."1password/custom_allowed_browsers" = {
-    text = ''
-      zen
-      zen-bin
-    '';
-    mode = "0755";
   };
 
   # Keep /etc/nixos writable by the primary user so editing the flake

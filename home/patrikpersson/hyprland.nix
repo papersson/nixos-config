@@ -245,10 +245,10 @@ in
         "size 60% 70%, class:^(xdg-desktop-portal-gtk)$"
         "float, title:^(Picture-in-Picture)$"
         "pin,   title:^(Picture-in-Picture)$"
-        # Zen always opens on the browser workspace (ws 7, the Acer).
+        # Google Chrome always opens on the browser workspace (ws 7, the Acer).
         # Only the browser is pinned — terminals stay unpinned so they
         # open on whatever monitor is focused.
-        "workspace 7, class:^(zen-beta)$"
+        "workspace 7, class:^(google-chrome)$"
       ];
 
       # XF86 media keys. Brightness + volume up/down repeat while held
@@ -277,7 +277,7 @@ in
       bind = [
         # Apps
         "$mod, Return, exec, ghostty"
-        "$mod, B,      exec, zen-beta"
+        "$mod, B,      exec, google-chrome-stable"
         "$mod, D,      exec, wofi --show drun"
         # NB: $mod+grave (workspace overview, hyprexpo:expo) is NOT
         # bound here. Its dispatcher only exists once the plugin loads,

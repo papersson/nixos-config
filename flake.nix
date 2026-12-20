@@ -51,18 +51,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Zen browser (Firefox fork) — not packaged in nixpkgs. The flake
-    # ships the binary plus a home-manager module (`programs.zen-browser`).
-    # Upstream advises following nixpkgs-unstable so the bundled build
-    # tracks a recent-enough Firefox; we point it at our unstable input.
-    zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake";
-      inputs = {
-        nixpkgs.follows = "nixpkgs-unstable";
-        home-manager.follows = "home-manager";
-      };
-    };
-
     # papershop — my Claude Code plugin marketplace. We consume the worklog
     # package natively (home.packages + its skill file), not via the plugin
     # system; follows our nixpkgs so duckdb comes from the same 25.11 set.
@@ -106,7 +94,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, nixos-hardware, sops-nix, lanzaboote, nixvim, zen-browser, nix-claude-code, nixarr, ... }@inputs: {
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, nixos-hardware, sops-nix, lanzaboote, nixvim, nix-claude-code, nixarr, ... }@inputs: {
     nixosConfigurations.t14 = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       specialArgs = { inherit inputs; };
@@ -129,9 +117,6 @@
           home-manager.sharedModules = [
             sops-nix.homeManagerModules.sops
             nixvim.homeModules.nixvim
-            # Defines `programs.zen-browser`. `beta` is the flake's
-            # default channel — updates only on a flake.lock bump.
-            zen-browser.homeModules.beta
           ];
           home-manager.users.patrikpersson = import ./home/patrikpersson;
         }

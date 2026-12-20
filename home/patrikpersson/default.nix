@@ -52,13 +52,27 @@ in
     };
   };
 
-  # Zen browser (Firefox fork) as the daily driver — replaces the system
-  # programs.firefox. setAsDefaultBrowser wires xdg.mimeApps for the
-  # http(s)/file schemes and exports $BROWSER, so links from mail and
-  # chat clients open here.
-  programs.zen-browser = {
+  # Google Chrome as the daily driver across carbon, t14, and Pixel 10 Pro:
+  # native vertical tabs (Chrome 147+), first-class 1Password Polkit/passkey
+  # integration, and Chrome 144+ opt-in live remote debugging for agents.
+  programs.chromium = {
     enable = true;
-    setAsDefaultBrowser = true;
+    package = pkgs.google-chrome;
+    commandLineArgs = [
+      "--ozone-platform-hint=auto"
+      "--enable-features=WaylandWindowDecorations"
+    ];
+    extensions = [
+      { id = "aeblfdkhhhdcdjpifhhbdiojplfjncoa"; } # 1Password
+      { id = "ddkjiahejlhfcafbddmgiahcphecmpfh"; } # uBlock Origin Lite
+    ];
+  };
+  xdg.mimeApps.defaultApplications = {
+    "text/html" = "google-chrome.desktop";
+    "x-scheme-handler/http" = "google-chrome.desktop";
+    "x-scheme-handler/https" = "google-chrome.desktop";
+    "x-scheme-handler/about" = "google-chrome.desktop";
+    "x-scheme-handler/unknown" = "google-chrome.desktop";
   };
 
   programs.ghostty = {
@@ -283,10 +297,12 @@ in
 
   # Fall back to other completers when carapace lacks a native one.
   home.sessionVariables = {
+    BROWSER = "google-chrome-stable";
     CARAPACE_BRIDGES = "zsh,fish,bash,inshellisense";
     # agent-browser's `install` downloads a Chrome-for-Testing binary that
     # won't run on NixOS (no FHS dynamic linker); point it at nix chromium.
     AGENT_BROWSER_EXECUTABLE_PATH = "${pkgs.chromium}/bin/chromium";
+    AGENT_BROWSER_IDLE_TIMEOUT_MS = "300000";
   };
 
   home.packages = with pkgs; [
