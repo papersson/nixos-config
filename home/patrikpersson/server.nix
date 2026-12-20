@@ -177,7 +177,7 @@ in
       # Optional Gemini Decision 2 pre-filter for `worklog triage` (z840-only;
       # decrypts personal-tier key on demand, never written to Nix store).
       if [ -z "''${WORKLOG_GEMINI_KEY_CMD:-}" ] && [ -f /home/patrikpersson/Code/football-analytics/secrets/personal/env.enc.yaml ]; then
-        export WORKLOG_GEMINI_KEY_CMD="sops -d --extract '[\"GEMINI_API_KEY\"]' /home/patrikpersson/Code/football-analytics/secrets/personal/env.enc.yaml"
+        export WORKLOG_GEMINI_KEY_CMD="worklog-gemini-key"
       fi
     '';
     autosuggestion.enable = true;
@@ -404,7 +404,7 @@ in
       Environment="OMP_NUM_THREADS=4"
       Environment="OMP_WAIT_POLICY=PASSIVE"
       Environment="LOKY_MAX_CPU_COUNT=4"
-      Environment="WORKLOG_GEMINI_KEY_CMD=sops -d --extract '[\"GEMINI_API_KEY\"]' /home/patrikpersson/Code/football-analytics/secrets/personal/env.enc.yaml"
+      Environment="WORKLOG_GEMINI_KEY_CMD=worklog-gemini-key"
     '';
     "systemd/user/t3code.service.d/90-t3code-protect.conf".text = ''
       [Service]
@@ -425,7 +425,7 @@ in
       Environment="OMP_NUM_THREADS=4"
       Environment="OMP_WAIT_POLICY=PASSIVE"
       Environment="LOKY_MAX_CPU_COUNT=4"
-      Environment="WORKLOG_GEMINI_KEY_CMD=sops -d --extract '[\"GEMINI_API_KEY\"]' /home/patrikpersson/Code/football-analytics/secrets/personal/env.enc.yaml"
+      Environment="WORKLOG_GEMINI_KEY_CMD=worklog-gemini-key"
     '';
   };
 
@@ -445,7 +445,7 @@ in
     # frames as full Chromium, about a fifth faster and lighter per worker.
     # Its own download won't run on NixOS, so hand it the Nix build.
     STUDIO_BROWSER = "${pkgs.unstable.playwright-driver.passthru.components.chromium-headless-shell}/chrome-headless-shell-linux64/chrome-headless-shell";
-    WORKLOG_GEMINI_KEY_CMD = ''sops -d --extract '["GEMINI_API_KEY"]' /home/patrikpersson/Code/football-analytics/secrets/personal/env.enc.yaml'';
+    WORKLOG_GEMINI_KEY_CMD = "worklog-gemini-key";
   };
 
   home.packages = with pkgs; [
@@ -457,6 +457,13 @@ in
     nerd-fonts.jetbrains-mono
     sops
     ssh-to-age
+    (pkgs.writeShellApplication {
+      name = "worklog-gemini-key";
+      runtimeInputs = [ pkgs.sops ];
+      text = ''
+        exec sops -d --extract '["GEMINI_API_KEY"]' /home/patrikpersson/Code/football-analytics/secrets/personal/env.enc.yaml
+      '';
+    })
     unstable.agent-browser
     chromium
     antigravity-cli
