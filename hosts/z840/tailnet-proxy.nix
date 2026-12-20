@@ -26,6 +26,7 @@ let
   # entry here and an unproxied Cloudflare A record -> 100.77.126.122.
   tailnetHosts = {
     "home.papersson.com" = "127.0.0.1:8123";
+    "studio.papersson.com" = "127.0.0.1:8768";
   };
 in
 {
