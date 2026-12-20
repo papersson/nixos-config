@@ -142,8 +142,10 @@ let
               { entity = "automation.hue_swedish_winter_warm_down_active_lights_only"; secondary_info = "last-triggered"; }
               { entity = "automation.ps5_on_after_sunset_dim_living_room"; secondary_info = "last-triggered"; }
               { entity = "automation.ps5_off_restore_living_room_light"; secondary_info = "last-triggered"; }
-              { entity = "automation.everyone_away_all_lights_off_enable_once_both_tracked"; secondary_info = "last-triggered"; }
-              { entity = "automation.arrive_home_after_dark_hall_living_room_on_if_dark"; secondary_info = "last-triggered"; }
+              { entity = "automation.living_room_tv_playing_after_sunset_dim_living_room"; secondary_info = "last-triggered"; }
+              { entity = "automation.living_room_tv_paused_stopped_restore_living_room_light"; secondary_info = "last-triggered"; }
+              { entity = "automation.away_all_lights_off"; secondary_info = "last-triggered"; }
+              { entity = "automation.arrive_home_after_dark_hall_living_room_on"; secondary_info = "last-triggered"; }
             ];
           }
         ];
@@ -186,6 +188,9 @@ in
       "cast"
       "home_connect"
       "playstation_network"
+
+      # Shared household workflows
+      "bring"
 
       # z840 media & monitoring stack
       "jellyfin"
@@ -693,6 +698,82 @@ in
               condition = "state";
               entity_id = "light.vardagsrum";
               state = "on";
+            }
+            {
+              condition = "time";
+              before = "23:30:00";
+            }
+          ];
+          actions = [
+            {
+              action = "light.turn_on";
+              target.entity_id = "light.vardagsrum";
+              data = {
+                brightness_pct = 65;
+                color_temp_kelvin = 2600;
+                transition = 3;
+              };
+            }
+          ];
+        }
+        {
+          id = "hue_tv_movie_dim";
+          alias = "Living Room TV playing after sunset -> dim living room";
+          mode = "single";
+          triggers = [
+            {
+              trigger = "state";
+              entity_id = "media_player.living_room_tv";
+              to = "playing";
+              for = "00:00:15";
+            }
+          ];
+          conditions = [
+            {
+              condition = "state";
+              entity_id = "sun.sun";
+              state = "below_horizon";
+            }
+            {
+              condition = "state";
+              entity_id = "light.vardagsrum";
+              state = "on";
+            }
+          ];
+          actions = [
+            {
+              action = "light.turn_on";
+              target.entity_id = "light.vardagsrum";
+              data = {
+                brightness_pct = 20;
+                color_temp_kelvin = 2300;
+                transition = 5;
+              };
+            }
+          ];
+        }
+        {
+          id = "hue_tv_movie_restore";
+          alias = "Living Room TV paused/stopped -> restore living room light";
+          mode = "single";
+          triggers = [
+            {
+              trigger = "state";
+              entity_id = "media_player.living_room_tv";
+              from = "playing";
+              for = "00:00:45";
+            }
+          ];
+          conditions = [
+            {
+              condition = "state";
+              entity_id = "light.vardagsrum";
+              state = "on";
+            }
+            {
+              condition = "state";
+              entity_id = "binary_sensor.192_168_1_112";
+              state = "off";
             }
             {
               condition = "time";
