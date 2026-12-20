@@ -14,9 +14,9 @@
 
 ## Passwords & secrets (1Password + `sops`)
 
-- **1Password** is the system of record for logins (`Personal`, agent-inaccessible) and agent/infra credentials (`Agent-z840` for service tokens/API keys/logins; `Infra-Root` for `age`/SSH/cloud/infra keys). Use `op-agent` on `z840` (read/write Service Account on both custom vaults; check health with `op-agent status`) or `op` on desktop hosts (Touch ID/Polkit).
+- **1Password** is the system of record for logins (`Personal`, agent-inaccessible) and agent/infra credentials (`Agent-z840` for service tokens/API keys/logins; `Infra-Root` for `age`/SSH/cloud/infra keys). Use `op-agent` on both `z840` and `carbon` (unattended read/write Service Account on both custom vaults, zero GUI popups; check health with `op-agent status`). Reserve plain `op` for interactive human Touch ID/Polkit use only.
 - **Check 1Password first** (`op-agent item list --vault Agent-z840` / `Infra-Root`) before searching `.env` files, `atuin`, or asking Patrik. When creating a new service token, API key, or infra login, save it to `Agent-z840` or `Infra-Root` immediately using an `op://`-safe title (no `( )`, `/`, or `&`).
-- **Never print raw secrets** to stdout, chat, or shell history — inject via `op-agent run` / `op run` / `op inject`, and pass new secrets over stdin JSON. Never call `op-agent` in a polling loop (1,000 req/day Service Account cap).
+- **Never print raw secrets** to stdout, chat, or shell history — inject via `op-agent run` / `op-agent inject`, and pass new secrets over stdin JSON. Never call `op-agent` in a polling loop (1,000 req/day Service Account cap).
 - **Boundaries:** boot/daemon secrets stay in `sops-nix`; one-off `Personal` secrets come through T3 `request_secret`, never chat. Runbook: `~/nixos-config/docs/runbooks/1password-setup.md`.
 
 ## Working style
