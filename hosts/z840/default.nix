@@ -137,6 +137,7 @@ in
     ./t3code.nix
     ./cutroom.nix
     ./home-assistant.nix
+    ./tailnet-proxy.nix
   ];
 
   # Standard systemd-boot — no Secure Boot / Lanzaboote on this workstation.

@@ -4,9 +4,8 @@
 #
 #   - Listens on :8123 (closed on LAN by nixos-fw; reachable directly over the
 #     trusted `tailscale0` interface at `http://100.77.126.122:8123/`) and
-#     published over Tailscale HTTPS on :8446
-#     (`https://z840.tail7bf5b7.ts.net:8446/`, tailnet-only, never Funnel),
-#     alongside nixbot (:443), T3 Code (:8444), and Cutroom (:8445).
+#     published over tailnet-only HTTPS at `https://home.papersson.com/` via
+#     Caddy (`hosts/z840/tailnet-proxy.nix`, never exposed to the public internet).
 #   - State lives in `/var/lib/hass` on the NVMe root so SQLite recorder writes
 #     stay fast and off the spinning ZFS tank.
 #   - `configuration.yaml` is Nix-managed; UI-created automations/scripts/scenes
@@ -216,8 +215,8 @@ in
         time_zone = "Europe/Stockholm";
         country = "SE";
         currency = "SEK";
-        external_url = "https://z840.tail7bf5b7.ts.net:8446";
-        internal_url = "https://z840.tail7bf5b7.ts.net:8446";
+        external_url = "https://home.papersson.com";
+        internal_url = "https://home.papersson.com";
         customize = {
           "binary_sensor.192_168_1_112" = {
             friendly_name = "PlayStation 5";
@@ -896,25 +895,4 @@ in
   # Allow mDNS multicast/responses on the home LAN interface so HA zeroconf
   # discovers the Hue Bridge, Sony Bravia, and Home Connect appliances.
   networking.firewall.interfaces.eno1.allowedUDPPorts = [ 5353 ];
-
-  # Publish Home Assistant over Tailscale HTTPS on :8446 (tailnet-only, never Funnel).
-  # Re-applied on boot and rebuild so Nix stays the source of truth.
-  systemd.services.home-assistant-tailscale-serve = {
-    description = "Expose Home Assistant over Tailscale HTTPS on :8446 (tailnet only)";
-    after = [ "tailscaled.service" "home-assistant.service" ];
-    wants = [ "tailscaled.service" ];
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    path = [ config.services.tailscale.package ];
-    script = ''
-      for _ in $(seq 60); do
-        tailscale status --json >/dev/null 2>&1 && break
-        sleep 1
-      done
-      tailscale serve --bg --yes --https=8446 http://127.0.0.1:8123
-    '';
-  };
 }

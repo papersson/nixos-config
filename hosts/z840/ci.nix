@@ -9,8 +9,10 @@
 # here too.
 #
 # Reachability, both through Tailscale and nothing else:
-#   - The web UI is tailnet-only: https://z840.tail7bf5b7.ts.net (tailscale
-#     serve, 443). Log in with GitHub; `admins` below can do everything.
+#   - The web UI is tailnet-only: https://z840.tail7bf5b7.ts.net (served on
+#     :443 by Caddy in hosts/z840/tailnet-proxy.nix using Tailscale's native
+#     cert manager, so :443 can also host *.papersson.com). Log in with GitHub;
+#     `admins` below can do everything.
 #   - GitHub's webhooks need a public URL, so Tailscale Funnel publishes
 #     exactly one path on port 8443: /webhooks/github. nixbot checks every
 #     delivery's HMAC signature against the webhook secret.
@@ -100,11 +102,13 @@ in
     SystemCallFilter = [ "@pkey" ];
   };
 
-  # Publish the UI on the tailnet and the webhook path on the internet. The
-  # serve config lives in tailscaled's state; this re-applies it at every
-  # boot and rebuild, so the Nix config stays the source of truth.
+  # Publish the webhook path on the internet via Tailscale Funnel, and ensure
+  # tailscale serve does not hold :443 (which Caddy owns in tailnet-proxy.nix
+  # for both z840.tail7bf5b7.ts.net and *.papersson.com). The serve config
+  # lives in tailscaled's state; this re-applies it at every boot and rebuild,
+  # so the Nix config stays the source of truth.
   systemd.services.nixbot-tailscale-serve = {
-    description = "Expose nixbot over Tailscale (UI on the tailnet, webhooks via Funnel)";
+    description = "Expose nixbot GitHub webhooks over Tailscale Funnel (:8443)";
     after = [ "tailscaled.service" "nixbot.socket" ];
     wants = [ "tailscaled.service" ];
     wantedBy = [ "multi-user.target" ];
@@ -112,14 +116,16 @@ in
       Type = "oneshot";
       RemainAfterExit = true;
     };
-    path = [ config.services.tailscale.package ];
+    path = [ config.services.tailscale.package pkgs.jq ];
     script = ''
-      # tailscaled answers before it has logged in after a boot.
+      # tailscaled answers before it has finished starting (BackendState=NoState).
       for _ in $(seq 60); do
-        tailscale status --json >/dev/null 2>&1 && break
+        if [ "$(tailscale status --json 2>/dev/null | jq -r '.BackendState // empty')" = "Running" ]; then
+          break
+        fi
         sleep 1
       done
-      tailscale serve --bg --yes --https=443 http://127.0.0.1:${toString config.services.nixbot.port}
+      tailscale serve --https=443 off >/dev/null 2>&1 || true
       tailscale funnel --bg --yes --https=8443 --set-path=/webhooks/github \
         http://127.0.0.1:${toString config.services.nixbot.port}/webhooks/github
     '';

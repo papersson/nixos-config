@@ -37,3 +37,10 @@ creation_rules:
       - age:
           - *user_persson
           - *host_z840
+  # Cloudflare DNS API token for z840's Let's Encrypt DNS-01 certs
+  # (hosts/z840/tailnet-proxy.nix, *.papersson.com).
+  - path_regex: secrets/z840-acme\.yaml$
+    key_groups:
+      - age:
+          - *user_persson
+          - *host_z840

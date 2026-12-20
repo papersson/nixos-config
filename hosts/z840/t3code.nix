@@ -122,11 +122,14 @@ let
         bad "Tailscale Serve missing :8444 (tailnet only) route"
       fi
 
-      if printf '%s\n' "$ts_serve" | grep -q "https://z840.tail7bf5b7.ts.net (tailnet only)" \
-         && printf '%s\n' "$ts_serve" | grep -q "8443 (Funnel on)"; then
-        ok "co-tenant nixbot routes (:443 tailnet, :8443 webhook Funnel) intact"
+      nixbot_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 https://z840.tail7bf5b7.ts.net/ || true)
+      if printf '%s\n' "$ts_serve" | grep -q "8443 (Funnel on)"; then
+        case "$nixbot_code" in
+          2??|3??|401|403) ok "co-tenant nixbot routes (https://z840.tail7bf5b7.ts.net HTTP $nixbot_code via Caddy, :8443 webhook Funnel) intact" ;;
+          *) bad "co-tenant nixbot UI https://z840.tail7bf5b7.ts.net not responding (HTTP ''${nixbot_code:-none})" ;;
+        esac
       else
-        bad "co-tenant nixbot Tailscale routes missing or altered"
+        bad "co-tenant nixbot Funnel route (:8443) missing or altered"
       fi
 
       if printf '%s\n' "$ts_serve" | grep -E "8444|3773" | grep -qi "Funnel"; then
