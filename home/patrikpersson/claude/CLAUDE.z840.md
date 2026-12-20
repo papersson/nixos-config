@@ -91,9 +91,3 @@ atuin holds shell history and every Claude Code and Codex thread on this machine
 ## Nightly tool bumps
 
 The `nightly-bump` user timer (04:30) updates Claude Code, the papershop skills, Codex, Atuin and Antigravity, rebuilds once and commits to `~/nixos-config` (never pushes). Rex is bumped by hand, because its update ends every session. If a tool misbehaves overnight, `journalctl --user -u nightly-bump` and `git -C ~/nixos-config log` show what changed. Tailscale SSH sessions and Rex panes don't set `XDG_RUNTIME_DIR`, so prefix `systemctl --user` and `journalctl --user` with `XDG_RUNTIME_DIR=/run/user/1000`.
-
-## Agent secrets: 1Password (`op-agent`) & `sops-nix`
-
-- **Daemon/boot secrets** (`wireguard-mullvad`, `nixbot`, ACME DNS, `op-agent`'s own token) stay in `sops-nix` under `~/nixos-config/secrets/`.
-- **Agent & infra credentials** live in 1Password custom vaults (`Agent-z840` for service tokens/API keys/logins; `Infra-Root` for `age`/SSH/cloud/homelab infra keys), accessed via `op-agent` (read/write Service Account `z840-agents`; structurally barred by 1Password from Patrik's built-in `Personal` vault). Check health with `op-agent status`, list vaults/items with `op-agent vault list` / `op-agent item list --vault Agent-z840`, create/update items with `op-agent item create` / `edit`, and inject secrets into commands with `op-agent run --env-file=... -- <cmd>` or `op-agent inject` — never print raw secret values into stdout, chat, or shell history, and never call `op-agent` in a polling loop (1,000 req/day account cap).
-- **One-off personal secrets** in Patrik's `Personal` vault: use T3 Code's `request_secret` card rather than asking Patrik to paste secrets in chat. See `~/nixos-config/docs/runbooks/1password-setup.md`.
