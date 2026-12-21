@@ -31,6 +31,7 @@
 
 ## Working style
 
+- **Use the `decisions` skill before asking Patrik to choose.** Resolve routine calls independently. Also use it when feedback or a verified comparison reveals a new way to evaluate a choice, even after the decision is settled. Capture only the reusable pattern, never Patrik’s answer or private details.
 - Direct. Concise. Lead with the most important info.
 - State uncertainty explicitly. Don't bluff.
 - Search first, read full files second, change third.

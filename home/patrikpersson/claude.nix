@@ -28,6 +28,7 @@ let
     "walk-me-through"
     "polish-ui"
     "dare"
+    "decisions"
     "elicit"
     "present-your-work"
     "correctness"
