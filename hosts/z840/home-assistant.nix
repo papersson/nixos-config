@@ -45,6 +45,18 @@ let
     '';
   };
 
+  haIcaTodo = pkgs.buildHomeAssistantComponent {
+    owner = "lazytarget";
+    domain = "ica";
+    version = "0.10.0";
+    src = pkgs.fetchFromGitHub {
+      owner = "lazytarget";
+      repo = "ha-ica-todo";
+      rev = "8a2e85598deaa6cc031900f0e7b8e63055daee47";
+      hash = "sha256-Bfbg1z0td5ZbiA2ppItMkSib/8qlfmBtDouZnFdaLxo=";
+    };
+  };
+
   homeOpsDashboard = pkgs.writeText "home-ops-dashboard.yaml" (builtins.toJSON {
     title = "Home & z840";
     views = [
@@ -181,6 +193,8 @@ in
         });
       };
     };
+
+    customComponents = [ haIcaTodo ];
 
     extraComponents = [
       # Core, discovery, companion apps, AI/MCP
