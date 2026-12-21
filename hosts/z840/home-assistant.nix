@@ -273,6 +273,10 @@ in
             friendly_name = "Router (OpenWrt)";
             icon = "mdi:router-wireless";
           };
+          "media_player.living_room_tv_2" = {
+            friendly_name = "Living Room TV (Jellyfin)";
+            icon = "mdi:movie-play";
+          };
         };
       };
 
@@ -859,7 +863,10 @@ in
           triggers = [
             {
               trigger = "state";
-              entity_id = "media_player.living_room_tv";
+              entity_id = [
+                "media_player.living_room_tv"
+                "media_player.living_room_tv_2"
+              ];
               to = "playing";
               for = "00:00:15";
             }
@@ -877,7 +884,7 @@ in
             }
             {
               condition = "template";
-              value_template = "{{ state_attr('media_player.living_room_tv', 'app_name') not in ['Spotify', 'YouTube Music', 'Tidal', 'Apple Music', 'SoundCloud'] and not state_attr('media_player.living_room_tv', 'media_artist') }}";
+              value_template = "{{ trigger.to_state is not none and trigger.to_state.attributes.get('app_name') not in ['Spotify', 'YouTube Music', 'Tidal', 'Apple Music', 'SoundCloud'] and not trigger.to_state.attributes.get('media_artist') }}";
             }
           ];
           actions = [
@@ -899,7 +906,10 @@ in
           triggers = [
             {
               trigger = "state";
-              entity_id = "media_player.living_room_tv";
+              entity_id = [
+                "media_player.living_room_tv"
+                "media_player.living_room_tv_2"
+              ];
               from = "playing";
               for = "00:00:45";
             }
@@ -914,6 +924,10 @@ in
               condition = "state";
               entity_id = "binary_sensor.192_168_1_112";
               state = "off";
+            }
+            {
+              condition = "template";
+              value_template = "{{ not is_state('media_player.living_room_tv', 'playing') and not is_state('media_player.living_room_tv_2', 'playing') }}";
             }
             {
               condition = "time";
