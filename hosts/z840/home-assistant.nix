@@ -57,6 +57,54 @@ let
     };
   };
 
+  icaLogPurchase = pkgs.writers.writePython3Bin "ica-log-purchase" { } ''
+    import base64
+    import datetime as dt
+    import json
+    import pathlib
+    import sys
+
+    if len(sys.argv) < 2:
+        sys.exit(2)
+
+    payload = json.loads(base64.b64decode(sys.argv[1]).decode("utf-8"))
+    completed = payload.get("completed") or []
+    if not completed:
+        sys.exit(0)
+
+    log_path = pathlib.Path("/var/lib/hass/ica_purchase_log.jsonl")
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    today = now[:10]
+
+    seen = set()
+    if log_path.exists():
+        for line in log_path.read_text(encoding="utf-8").splitlines()[-200:]:
+            try:
+                rec = json.loads(line)
+                seen.add((rec.get("ts", "")[:10], rec.get("uid")))
+            except Exception:
+                pass
+
+    with log_path.open("a", encoding="utf-8") as fh:
+        for entry in completed:
+            uid = entry.get("uid")
+            if (today, uid) in seen:
+                continue
+            item = entry.get("item") or {}
+            record = {
+                "ts": now,
+                "list": payload.get("list") or "Handla",
+                "uid": uid,
+                "name": entry.get("summary") or item.get("productName"),
+                "quantity": item.get("quantity"),
+                "unit": item.get("unit"),
+                "ean": item.get("productEan"),
+                "group_id": item.get("articleGroupId"),
+            }
+            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+            seen.add((today, uid))
+  '';
+
   homeOpsDashboard = pkgs.writeText "home-ops-dashboard.yaml" (builtins.toJSON {
     title = "Home & z840";
     views = [
@@ -219,6 +267,7 @@ in
       "uptime"
       "rest"
       "command_line"
+      "shell_command"
       "webhook"
     ];
 
@@ -255,6 +304,10 @@ in
           "127.0.0.1"
           "::1"
         ];
+      };
+
+      shell_command = {
+        ica_log_purchase = "${icaLogPurchase}/bin/ica-log-purchase '{{ payload_b64 }}'";
       };
 
       # Storage, ZFS health, and HTTP uptime probes on z840.
@@ -566,6 +619,32 @@ in
               data = {
                 title = "{{ trigger.json.title | default('z840') }}";
                 message = "{{ trigger.json.message | default('Notification from z840') }}";
+              };
+            }
+          ];
+        }
+        {
+          id = "ica_log_completed_purchases";
+          alias = "ICA Handla checked-off items -> log purchase history";
+          mode = "queued";
+          max = 20;
+          triggers = [
+            {
+              trigger = "event";
+              event_type = "ica_list_items_changed";
+            }
+          ];
+          conditions = [
+            {
+              condition = "template";
+              value_template = "{{ (trigger.event.data.completed | default([])) | length > 0 }}";
+            }
+          ];
+          actions = [
+            {
+              action = "shell_command.ica_log_purchase";
+              data = {
+                payload_b64 = "{{ {'list': trigger.event.data.shopping_list_name | default('Handla'), 'completed': trigger.event.data.completed} | tojson | base64_encode }}";
               };
             }
           ];
