@@ -21,6 +21,7 @@
 
 ## Browser automation & handoff
 
+- **Load the `browser` skill** before driving a browser non-trivially (routing, live-Chrome tab hygiene, MFA/BankID handoff, fail-fast diagnostics).
 - **Daily browser:** Google Chrome across `carbon`, `t14`, and `Pixel 10 Pro` (with vertical tabs and 1Password as the sole password/passkey manager). Profiles are isolated by identity: `Patrik` (personal), `Work` (Falck / `perssontech.com`), and `Frida` (local on `carbon`).
 - **Three harness-agnostic automation roles** (identical across Claude Code, Codex, and Antigravity in T3 Code):
   1. **Live signed-in browser (`carbon`):** Use `chrome-devtools` MCP (`--autoConnect`) or `agent-browser --auto-connect` against Chrome 144+'s `chrome://inspect/#remote-debugging` toggle. If running on `z840`, delegate live-browser tasks to `carbon` via T3 `delegate_task` instead of failing locally. Navigate and fill forms up to BankID, MitID, payment, or destructive confirmation buttons, then stop and hand off to Patrik.

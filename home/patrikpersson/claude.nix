@@ -236,6 +236,10 @@ in
       # they register as `polisher`/`reviewer`, not `polish-ui:polisher`.
       ".claude/agents/polisher.md".source = "${inputs.papershop}/polish-ui/agents/polisher.md";
       ".claude/agents/reviewer.md".source = "${inputs.papershop}/polish-ui/agents/reviewer.md";
+
+      # Personal global browser skill (shared across z840 and t14; mirrored on carbon).
+      ".claude/skills/browser".source = ./claude/skills/browser;
+      ".agents/skills/browser".source = ./claude/skills/browser;
     }
 
     {
