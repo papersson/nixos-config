@@ -132,6 +132,11 @@ let
             ];
           }
           {
+            type = "todo-list";
+            entity = "todo.ica_handla";
+            title = "ICA Handla";
+          }
+          {
             type = "weather-forecast";
             entity = "weather.forecast_malmo";
             name = "Malmö";
@@ -179,21 +184,6 @@ in
     enable = true;
     openFirewall = false;
 
-    # Backport bring-api 1.1.2's optional Content fields into 1.1.1 so Bring!'s
-    # 2026 activity timeline (`content: {}`) does not crash deserialization.
-    package = pkgs.home-assistant.override {
-      packageOverrides = _self: super: {
-        bring-api = super.bring-api.overridePythonAttrs (old: {
-          postPatch = (old.postPatch or "") + ''
-            substituteInPlace bring_api/types.py \
-              --replace-fail \
-                $'    urgent: bool\n    convenient: bool\n    discounted: bool' \
-                $'    urgent: bool | None = False\n    convenient: bool | None = False\n    discounted: bool | None = False\n    uuid: str | None = None\n    source: str | None = None\n    companyBrn: str | None = None\n    newItemSection: str | None = None\n    newItemIcon: str | None = None\n    activeFrom: datetime | None = None\n    activeTo: datetime | None = None'
-          '';
-        });
-      };
-    };
-
     customComponents = [ haIcaTodo ];
 
     extraComponents = [
@@ -216,9 +206,6 @@ in
       "cast"
       "home_connect"
       "playstation_network"
-
-      # Shared household workflows
-      "bring"
 
       # z840 media & monitoring stack
       "jellyfin"
