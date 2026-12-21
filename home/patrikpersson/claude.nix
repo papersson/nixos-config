@@ -34,6 +34,7 @@ let
     "correctness"
     "fix-text"
     "fix-visual"
+    "ui"
   ];
 
   # Materializes runtime Claude Code plugin skills into ~/.agents/.materialized/
