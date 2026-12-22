@@ -52,32 +52,50 @@ SCOPE = f"""
         FROM (SELECT count(*) AS total, min(seq) AS first
               FROM ({USER_TURNS} LIMIT :required)))
 """
-# Use a single index range only if *every* row in it belongs to that
-# approved session, host and directory. Sessions can interleave. For
-# gaps, fall back to probing individual scoped rows. Read no body here.
-SEARCH = f"""
-    WITH bounds AS MATERIALIZED (
-        SELECT s.id,s.thread,min(m.seq) AS lo,max(m.seq) AS hi,count(*) AS n
-        FROM ({SCOPE}) s
-        CROSS JOIN msg_meta x ON x.session=s.id
-        CROSS JOIN messages m ON m.seq=x.seq AND m.session=s.id
-        WHERE m.host=:local AND (m.cwd IS NULL OR m.cwd=:directory)
-        GROUP BY s.id
+# Search one span per session when all its rows are in scope. For sessions
+# that interleave, group overlapping intervals using the furthest end seen
+# so far. The row IDs are unique, so only a full count certifies a whole
+# interval. Any gap (including a different host or directory) means we must
+# probe individual permitted rows instead. Read no message bodies here.
+RANGES = f"""
+    WITH approved AS MATERIALIZED ({SCOPE}), bounds AS MATERIALIZED (
+        SELECT s.id,
+          (SELECT min(seq) FROM msg_meta WHERE session=s.id) AS lo,
+          (SELECT max(seq) FROM msg_meta WHERE session=s.id) AS hi,
+          (SELECT count(*) FROM msg_meta x CROSS JOIN messages m ON m.seq=x.seq
+           WHERE x.session=s.id AND m.session=s.id AND m.host=:local
+             AND (m.cwd IS NULL OR m.cwd=:directory)) AS n
+        FROM approved s
+    ), overlaps AS (
+        SELECT *,max(hi) OVER (ORDER BY lo ROWS BETWEEN UNBOUNDED PRECEDING
+                               AND 1 PRECEDING) AS prior_end
+        FROM bounds WHERE hi-lo+1<>n
+    ), runs AS MATERIALIZED (
+        SELECT id,lo,hi,n,sum(prior_end IS NULL OR prior_end<lo) OVER (ORDER BY lo) AS part
+        FROM overlaps
+    ), spans AS MATERIALIZED (
+        SELECT part,min(lo) AS lo,max(hi) AS hi,sum(n) AS n FROM runs GROUP BY part
     ), ranges AS (
-        SELECT id,thread,lo,hi FROM bounds WHERE hi-lo+1=n
+        SELECT lo,hi FROM bounds WHERE hi-lo+1=n
         UNION ALL
-        SELECT s.id,s.thread,m.seq,m.seq FROM bounds s
+        SELECT lo,hi FROM spans WHERE hi-lo+1=n
+        UNION ALL
+        SELECT m.seq,m.seq FROM spans g
+        CROSS JOIN runs s ON g.part=s.part
         CROSS JOIN msg_meta x ON x.session=s.id
         CROSS JOIN messages m ON m.seq=x.seq AND m.session=s.id
-        WHERE s.hi-s.lo+1<>s.n AND x.role IN (:user,:assistant) AND x.blocks=1
+        WHERE g.hi-g.lo+1<>g.n AND x.role IN (:user,:assistant) AND x.blocks=1
            AND m.host=:local AND (m.cwd IS NULL OR m.cwd=:directory)
     )
+"""
+SEARCH = RANGES + """
     SELECT * FROM (
         SELECT s.thread,m.seq,m.session,m.timestamp,m.role,
           row_number() OVER (PARTITION BY m.role ORDER BY m.timestamp DESC,m.seq DESC) AS priority
-        FROM ranges s
-        CROSS JOIN messages_fts f ON f.rowid BETWEEN s.lo AND s.hi
-        CROSS JOIN messages m ON m.seq=f.rowid AND m.session=s.id
+        FROM ranges r
+        CROSS JOIN messages_fts f ON f.rowid BETWEEN r.lo AND r.hi
+        CROSS JOIN messages m ON m.seq=f.rowid
+        CROSS JOIN approved s ON s.id=m.session
         WHERE messages_fts MATCH :terms AND m.role IN (:user,:assistant) AND m.blocks=1
     ) WHERE priority<=25 ORDER BY priority
 """

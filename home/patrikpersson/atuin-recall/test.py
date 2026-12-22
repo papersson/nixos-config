@@ -3,6 +3,7 @@
 from compression import zstd
 import json
 from pathlib import Path
+import runpy
 import sqlite3
 import subprocess
 import sys
@@ -124,6 +125,20 @@ with tempfile.TemporaryDirectory() as work:
                (24, UUID(int=24).bytes, str(host), str(mixed)))
     message(69, 1, "Use a glass jar.", session=24, cwd=6)
     message(70, 1, "Change the jar to ceramic.", session=24, cwd=6)
+    # Two allowed sessions share a full range. Two more overlap a row
+    # from another directory. Only the first pair can share a search.
+    for session in range(25, 29):
+        db.execute("INSERT INTO sessions VALUES (?,?,?,?,NULL,NULL,NULL)",
+                   (session, UUID(int=session).bytes, str(host), str(project)))
+    message(71, 1, "Postcards on the wall.", session=25)
+    message(72, 1, "Postcards by the door.", session=26)
+    message(73, 1, "Postcards in the hall.", session=25)
+    message(74, 1, "Postcards at the desk.", session=26)
+    message(75, 1, "Ribbons on the wall.", session=27)
+    message(76, 1, "Ribbons by the door.", session=28)
+    message(77, 1, "Ribbons out of scope.", session=27, cwd=99)
+    message(78, 1, "Ribbons in the hall.", session=27)
+    message(79, 1, "Ribbons at the desk.", session=28)
     db.commit()
 
     def run(*args, ok=True, cwd=project):
@@ -184,6 +199,23 @@ with tempfile.TemporaryDirectory() as work:
     assert b"Mixed project" in run("jar", ok=False, cwd=mixed)
     assert run("--cwd", str(mixed), "--thread", "00000018", "jar")[0]["text"].endswith("ceramic.")
     assert run("--cwd", str(mixed), "--thread", "00000001", "lantern") == []
+    # Check the intervals handed to full-text search, before the final
+    # read could hide a mistake in the scope of the index lookup.
+    recall = runpy.run_path(str(program))
+    params = dict(host=str(host), cwd=str(project), local=4, directory=5,
+                  user=1, assistant=2, thread=None, required=2,
+                  quick=recall["QUICK_CHECK"], excluded=recall["EXCLUDED"],
+                  wrappers=recall["WRAPPERS"])
+    spans = db.execute(recall["RANGES"] + "SELECT lo,hi FROM ranges", params).fetchall()
+    assert (71, 74) in spans
+    for excluded in (8, 9, 18, 46, 48, 69, 70, 77):
+        assert not any(lo <= excluded <= hi for lo, hi in spans)
+    assert [r["ref"] for r in run("postcards")] == [
+        "0000001a:1", "00000019:1", "0000001a:0", "00000019:0"]
+    assert [r["ref"] for r in run("ribbons")] == [
+        "0000001c:1", "0000001b:2", "0000001c:0", "0000001b:0"]
+    assert [r["ref"] for r in run("--thread", "00000019", "postcards")] == [
+        "00000019:1", "00000019:0"]
     # Resolve a short ID before screening. A hidden session with the same
     # suffix makes the reference ambiguous, even if only one is eligible.
     db.execute("UPDATE sessions SET atuin_id=? WHERE id=18", (UUID(int=2**32+17).bytes,))
