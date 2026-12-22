@@ -28,6 +28,12 @@ let
     "home.papersson.com" = "127.0.0.1:8123";
     "studio.papersson.com" = "127.0.0.1:8768";
   };
+
+  # Tailnet-only static sites under *.papersson.com, served from a folder.
+  # Same DNS record as above; the folder must be readable by the caddy user.
+  tailnetSites = {
+    "manual.papersson.com" = "/tank/manual/site";
+  };
 in
 {
   sops.secrets."acme/cloudflare-dns-api-token" = {
@@ -85,7 +91,17 @@ in
         extraConfig = ''
           reverse_proxy ${upstream}
         '';
-      }) tailnetHosts;
+      }) tailnetHosts
+      // lib.mapAttrs (_host: root: {
+        listenAddresses = tailnetListen;
+        useACMEHost = "papersson.com";
+        extraConfig = ''
+          root * ${root}
+          encode zstd gzip
+          header Cache-Control "no-cache"
+          file_server
+        '';
+      }) tailnetSites;
   };
 
   # Ensure tailscaled is up (with its Tailscale IP assigned) and tailscale

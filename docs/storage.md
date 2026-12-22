@@ -115,6 +115,11 @@ Datasets (`zfs list -r tank`):
   `zfs create -o mountpoint=legacy tank/studio` (lz4 and 128K inherited).
   Not snapshotted: everything here can be built again. Sources, scripts
   and hand-written files stay in the home directory.
+- `tank/manual` — hands-on 3D guides to physical things, served at
+  `https://manual.papersson.com` (tailnet only) by Caddy from `site/`. Owned by
+  `patrikpersson`, world-readable for Caddy. Created with
+  `zfs create -o mountpoint=legacy tank/manual`; same snapshots as the archive.
+  `/tank/manual/README.md` says how to add a guide.
 
 > **Gotcha — new dataset + its consumer in one rebuild.** If you `zfs
 > create` a dataset and enable a service that writes to it in the *same*

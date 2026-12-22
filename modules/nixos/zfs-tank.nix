@@ -75,6 +75,7 @@
     "/tank/nix-build"       = { device = "tank/nix-build";       fsType = "zfs"; };
     "/tank/work"            = { device = "tank/work";            fsType = "zfs"; };
     "/tank/studio"          = { device = "tank/studio";          fsType = "zfs"; };
+    "/tank/manual"          = { device = "tank/manual";          fsType = "zfs"; };
   };
 
   # Never create writable fallback directories on / if the pool is absent.
@@ -105,6 +106,8 @@
     # Regenerable film-tool output (build working copies, render scratch),
     # written by the user's agent sessions; keeps it off the boot NVMe.
     "d /tank/studio 0750 patrikpersson users -"
+    # Hands-on guides served at manual.papersson.com; Caddy reads them.
+    "d /tank/manual 0755 patrikpersson users -"
   ];
 
   # Monthly scrubs catch silent bit-rot before it becomes data loss.
@@ -122,6 +125,7 @@
   # - tank/jellyfin/cache: not snapshotted (regenerable).
   # - tank/nix-build: not snapshotted (Nix build scratch, emptied after each build).
   # - tank/studio: not snapshotted (regenerable film builds and render scratch).
+  # - tank/manual: finished guides and their sources, kept like the archive.
   # - tank/archive: the laptop copy is deleted once an archive is verified, so
   #   snapshots are the only undo for a bad delete or overwrite here. Hourly
   #   for a fresh archive, months of tail; cheap because archives rarely change.
@@ -154,6 +158,7 @@
       "tank/nixarr".useTemplate = [ "app-state" ];
       "tank/media".useTemplate = [ "media-weekly" ];
       "tank/archive".useTemplate = [ "archive" ];
+      "tank/manual".useTemplate = [ "archive" ];
     };
   };
 }
