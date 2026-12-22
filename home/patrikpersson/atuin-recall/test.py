@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as work:
     message(18, 1, "yes", cwd=99)
     message(19, 1, "no")
     message(20, 1, '<cross-session-message from="agent">lantern guide</cross-session-message>')
-    for session in range(7, 20):
+    for session in range(7, 24):
         db.execute("INSERT INTO sessions VALUES (?,?,?,?,NULL,NULL,NULL)",
                    (session, UUID(int=session).bytes, str(host), str(project)))
     message(21, 1, "You are a benchmark judge.", session=7)
@@ -104,6 +104,17 @@ with tempfile.TemporaryDirectory() as work:
         message(i, 1, f"Signal pole number {i}.", session=19)
     message(56, 2, "Keep the last signal pole?", session=19)
     message(57, 1, "No. Take it down.", session=19)
+    message(58, 1, "Publish the morning bulletin at eight.", session=20)
+    message(59, 2, "Keep that time?", session=20)
+    message(60, 1, "Actually, send the bulletin at nine.", session=20)
+    message(61, 1, "Post the afternoon notices at noon.", session=21)
+    message(62, 2, "Keep that time?", session=21, cwd=99)
+    message(63, 1, "Change the notices to three.", session=21)
+    message(64, 1, "Post the weekly schedule.", session=22)
+    message(65, 1, "[T3 Code: the agent] Change the schedule.", session=22)
+    message(66, 1, "Hello again.", session=22)
+    message(67, 1, "Print the opening hours.", session=23)
+    message(68, 1, "The opening password changed.", session=23)
     db.commit()
 
     def run(*args, ok=True):
@@ -145,6 +156,17 @@ with tempfile.TemporaryDirectory() as work:
     poles = run("signal", "pole")
     assert len(poles) == 5 and poles[0]["following_message"]["text"] == "No. Take it down."
     assert poles[-1]["text"] == "Signal pole number 52."
+    # Give a lead when the next user response dropped one query term.
+    # Never append its text or infer that it supersedes the first one.
+    thought, = run("morning", "bulletin")
+    assert thought.pop("next_user_partial_match") == "00000014:2"
+    assert "last_recorded_message_in_session" not in thought
+    assert run("--thread", "00000014", "--at", "0") == [thought]
+    last, = run("--thread", "00000014", "--at", "2")
+    assert last["text"].endswith("at nine.") and last["last_recorded_message_in_session"]
+    for words in [("bulletin",), ("afternoon", "notices"),
+                  ("weekly", "schedule"), ("opening", "hours")]:
+        assert "next_user_partial_match" not in run(*words)[0]
     # Resolve a short ID before screening. A hidden session with the same
     # suffix makes the reference ambiguous, even if only one is eligible.
     db.execute("UPDATE sessions SET atuin_id=? WHERE id=18", (UUID(int=2**32+17).bytes,))

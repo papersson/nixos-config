@@ -83,11 +83,17 @@ SEARCH = f"""
 """
 
 
+def reference(db, row, thread):
+    index = db.execute("""SELECT count(*) FROM messages WHERE session=:session
+        AND (timestamp,seq)<(:timestamp,:seq)""", dict(row)).fetchone()[0]
+    return f"{thread[-8:]}:{index}"
+
+
 def read(db, p, seq, thread, limit=650):
     row = db.execute("""
-        SELECT timestamp, role, content, content_z,
-          (SELECT count(*) FROM messages i WHERE i.session=m.session
-            AND (i.timestamp,i.seq)<(m.timestamp,m.seq)) AS position
+        SELECT seq, session, timestamp, role, content, content_z,
+            NOT EXISTS (SELECT 1 FROM messages i WHERE i.session=m.session
+                        AND (i.timestamp,i.seq)>(m.timestamp,m.seq)) AS last
         FROM messages m WHERE seq=:seq AND host=:local
           AND (cwd IS NULL OR cwd=:directory) AND blocks=1
           AND role IN (:user,:assistant)
@@ -113,21 +119,41 @@ def read(db, p, seq, thread, limit=650):
                  r"benchmarks?|evaluat\w*|verifier\w*|blind\w*|rubric\w*|held[ -]out)\b", text):
         return None
     date = datetime.fromtimestamp(row["timestamp"] / 1000).astimezone()
-    return {"ref": f"{thread[-8:]}:{row['position']}", "date": date.isoformat(timespec="seconds"),
+    return {"ref": reference(db, row, thread), "date": date.isoformat(timespec="seconds"),
             "role": "user" if row["role"] == p["user"] else "assistant",
-            "text": text[:limit], "clipped": len(text) > limit}
+            "text": text[:limit], "clipped": len(text) > limit,
+            **({"last_recorded_message_in_session": True} if row["last"] else {})}
 
 
-def neighbour(db, p, row, *, before=False):
+def neighbour(db, p, row, *, before=False, text_only=True):
     # Check adjacency before filtering by host/directory. Never hop over an
     # out-of-scope reply and thereby join two unrelated turns.
     op, order = ("<", "DESC") if before else (">", "ASC")
     return db.execute(f"""
-        SELECT seq, role, timestamp FROM messages
+        SELECT seq, session, role, timestamp,
+               (blocks=1 AND host=:local AND (cwd IS NULL OR cwd=:directory)) AS in_scope
+        FROM messages
         WHERE session=:session AND (timestamp,seq) {op} (:timestamp,:seq)
-          AND role IN (:user,:assistant) AND blocks & 1
+          AND role IN (:user,:assistant) AND (NOT :text_only OR blocks & 1)
         ORDER BY timestamp {order}, seq {order} LIMIT 1
-    """, p | dict(row)).fetchone()
+    """, p | dict(row) | {"text_only": text_only}).fetchone()
+
+
+def next_partial(db, p, row):
+    # A revision may drop a search word. Flag only the next user response,
+    # crossing at most one assistant message. Use the index for this hint.
+    # The caller can check the turn if relevant. Do not fetch its body.
+    other = neighbour(db, p, row, text_only=False)
+    if other and other["in_scope"] and other["role"] == p["assistant"]:
+        other = neighbour(db, p, other, text_only=False)
+    if not other or not other["in_scope"] or other["role"] != p["user"]:
+        return None
+    sensitive = ('password OR passphrase OR "api key" OR apikey OR bearer OR '
+                 '"private key" OR "access token" OR accesstoken')
+    query = f'({p["overlap"]}) NOT ({WRAPPERS} OR {EXCLUDED} OR {sensitive})'
+    if db.execute("SELECT 1 FROM messages_fts WHERE rowid=? AND messages_fts MATCH ?",
+                  (other["seq"], query)).fetchone():
+        return reference(db, other, row["thread"])
 
 
 def add_context(db, p, row, hit):
@@ -185,6 +211,7 @@ def lookup(db, p, args):
     # each user turn only once. Never infer agreement from adjacency.
     matches = db.execute(SEARCH, p).fetchall()
     hits = {}
+    newest = None
     if not args.replies:
         for r in matches:
             if r["role"] != p["user"]:
@@ -192,8 +219,10 @@ def lookup(db, p, args):
             user = read(db, p, r["seq"], r["thread"])
             if not user:
                 continue
-            if args.context and not hits:
-                add_context(db, p, r, user)
+            if not hits:
+                newest = r
+                if args.context:
+                    add_context(db, p, r, user)
             hits[r["timestamp"], r["seq"]] = user
             if len(hits) == 5:
                 break
@@ -214,6 +243,10 @@ def lookup(db, p, args):
             hits[key] = {"assistant_match": proposal, "following_message": reply}
             if len(hits) > 5:
                 del hits[min(hits)]
+    if newest and p["overlap"] and max(hits) == (newest["timestamp"], newest["seq"]):
+        ref = next_partial(db, p, newest)
+        if ref:
+            hits[max(hits)]["next_user_partial_match"] = ref
     return [hits[k] for k in sorted(hits, reverse=True)]
 
 
@@ -242,11 +275,15 @@ def main():
     p = {"cwd": str(cwd), "host": host, "thread": args.thread,
          "quick": QUICK_CHECK, "required": 1 if args.thread else 2,
          "excluded": EXCLUDED, "wrappers": WRAPPERS,
-         "terms": " AND ".join(terms(w.lower() for w in words))}
-    deadline = time.monotonic() + 3
+         "terms": " AND ".join(terms(w.lower() for w in words)),
+         "overlap": " OR ".join(terms(w.lower() for w in words if len(w) >= 4))
+                    if len(words) > 1 else ""}
+    # Leave room in a five-second lookup for process startup and output.
+    # A very large project can exceed three seconds during a rebuild.
+    deadline = time.monotonic() + 4
     db = sqlite3.connect((source / "threads.db").as_uri() + "?mode=ro", uri=True, timeout=0.1)
     try:
-        db.set_progress_handler(lambda: time.monotonic() > deadline, 200)
+        db.set_progress_handler(lambda: time.monotonic() > deadline, 2000)
         hits = lookup(db, p, args)
     finally:
         db.close()
