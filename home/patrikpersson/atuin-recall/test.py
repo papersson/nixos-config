@@ -25,12 +25,15 @@ with tempfile.TemporaryDirectory() as work:
         INSERT INTO projection_state VALUES(10,1);
         CREATE TABLE interned(id INTEGER PRIMARY KEY,value TEXT UNIQUE);
         INSERT INTO interned VALUES (1,'"User"'),(2,'"Assistant"'),(3,'"Tool"');
-        CREATE TABLE sessions(id INTEGER PRIMARY KEY,atuin_id,host_id,cwd,parent_kind,
+        CREATE TABLE sessions(id INTEGER PRIMARY KEY,atuin_id BLOB,host_id TEXT,cwd TEXT,parent_kind,
                               parent_session_id,copy_of_session_id);
-        CREATE TABLE messages(seq INTEGER PRIMARY KEY,session,timestamp,role,blocks,
-                              host,cwd,content TEXT,content_z BLOB);
-        CREATE TABLE msg_meta(seq INTEGER PRIMARY KEY,session,role,blocks);
-        CREATE VIRTUAL TABLE messages_fts USING fts5(body,content='');
+        CREATE TABLE messages(seq INTEGER PRIMARY KEY,session INTEGER,timestamp INTEGER,
+                              role INTEGER,blocks INTEGER,host INTEGER,cwd INTEGER,content TEXT,content_z BLOB);
+        CREATE INDEX messages_session_timestamp ON messages(session,timestamp);
+        CREATE TABLE msg_meta(seq INTEGER PRIMARY KEY,session INTEGER,role INTEGER,blocks INTEGER);
+        CREATE INDEX msg_meta_session ON msg_meta(session);
+        CREATE VIRTUAL TABLE messages_fts USING fts5(body,tokenize='unicode61',prefix='2 3',
+                                                    content='',contentless_delete=1);
     """)
     db.executemany("INSERT INTO interned VALUES(?,?)", [(4, str(host)), (5, str(project))])
     for n in range(1, 7):
@@ -63,7 +66,7 @@ with tempfile.TemporaryDirectory() as work:
     message(18, 1, "yes", cwd=99)
     message(19, 1, "no")
     message(20, 1, '<cross-session-message from="agent">lantern guide</cross-session-message>')
-    for session in (7, 8, 9, 10, 11):
+    for session in range(7, 20):
         db.execute("INSERT INTO sessions VALUES (?,?,?,?,NULL,NULL,NULL)",
                    (session, UUID(int=session).bytes, str(host), str(project)))
     message(21, 1, "You are a benchmark judge.", session=7)
@@ -77,6 +80,30 @@ with tempfile.TemporaryDirectory() as work:
     message(29, 1, "[T3 Code: the agent writing] Machine brief", session=11)
     message(30, 1, "Let's discuss the compass.", session=11)
     message(31, 1, "Keep the compass on the walk.", session=11)
+    # A direct match must not hide a later change that omits the topic.
+    message(32, 1, "Include the ferry in the leaflet.", session=12)
+    message(33, 2, "Should the ferry still go in the leaflet?", session=12)
+    message(34, 1, "No, leave it out.", session=12)
+    message(35, 2, "Which paper for the leaflet?", session=12)
+    message(36, 1, "Print the leaflet on recycled paper.", session=12)
+    # A reply from elsewhere cannot turn a solitary job into a discussion.
+    message(37, 1, "Use a copper railing.", session=13)
+    message(38, 1, "Yes.", session=13, cwd=99)
+    message(39, 1, "Use a silver railing.", session=14)
+    message(40, 1, "Yes.", session=14, host_id=99)
+    message(41, 1, "You are a benchmark judge. Check the environment context.", session=15)
+    message(42, 1, "Railing in bronze.", session=15)
+    message(43, 1, "<task-notification>Done</task-notification>", session=16)
+    message(44, 1, "Use a gold railing.", session=16)
+    # Interleaved sessions cannot be searched as a single interval.
+    message(45, 1, "A new version of the tide chart.", session=17)
+    message(46, 1, "Evaluate the tide chart.", session=18)
+    message(47, 1, "Use an hourly tide chart.", session=17)
+    message(48, 1, "Use a monthly tide chart.", session=18)
+    for i in range(49, 56):
+        message(i, 1, f"Signal pole number {i}.", session=19)
+    message(56, 2, "Keep the last signal pole?", session=19)
+    message(57, 1, "No. Take it down.", session=19)
     db.commit()
 
     def run(*args, ok=True):
@@ -105,6 +132,25 @@ with tempfile.TemporaryDirectory() as work:
     assert run("--thread", "00000001", "--at", "3") == []
     assert run("manual")[0]["following_message"]["ref"] == "00000001:4"
     assert run("--replies", "footnotes") == []
+    assert run("railing") == []
+    indirect, direct = run("ferry")
+    assert direct["text"] == "Include the ferry in the leaflet."
+    assert indirect["following_message"]["text"] == "No, leave it out."
+    assert run("--replies", "ferry") == [indirect]
+    latest, change, first = run("leaflet")
+    assert latest["text"].endswith("recycled paper.")
+    assert change == indirect and first == direct
+    assert run("--thread", "00000001", "ferry") == []
+    assert [r["ref"] for r in run("tide", "chart")] == ["00000011:1", "00000011:0"]
+    poles = run("signal", "pole")
+    assert len(poles) == 5 and poles[0]["following_message"]["text"] == "No. Take it down."
+    assert poles[-1]["text"] == "Signal pole number 52."
+    # Resolve a short ID before screening. A hidden session with the same
+    # suffix makes the reference ambiguous, even if only one is eligible.
+    db.execute("UPDATE sessions SET atuin_id=? WHERE id=18", (UUID(int=2**32+17).bytes,))
+    db.commit()
+    assert run("--thread", "00000011", "--at", "0") == []
+    assert run("--thread", UUID(int=17).hex, "--at", "0")[0]["text"].startswith("A new version")
     assert run("lantern OR nonsense") == []
     assert run("nothing") == []
     run("--at", "1", ok=False)

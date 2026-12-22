@@ -17,33 +17,12 @@ import uuid
 # lasting conversation with an agent handoff. Don't count those wrappers
 # or injected instructions as human turns.
 USER_TURNS = """
-    SELECT i.seq FROM msg_meta i WHERE i.session=s.id AND i.role=:user AND i.blocks=1
+    SELECT i.seq FROM msg_meta i JOIN messages u ON u.seq=i.seq
+    WHERE i.session=s.id AND i.role=:user AND i.blocks=1
+      AND u.host=:local AND (u.cwd IS NULL OR u.cwd=:directory)
       AND NOT EXISTS (SELECT 1 FROM messages_fts WHERE rowid=i.seq
                       AND messages_fts MATCH :wrappers)
     ORDER BY i.seq
-"""
-SCOPE = f"""
-    SELECT s.id, lower(hex(s.atuin_id)) AS thread
-    FROM sessions s
-    WHERE s.host_id=:host AND s.cwd=:cwd AND s.parent_kind IS NULL
-      AND s.parent_session_id IS NULL AND s.copy_of_session_id IS NULL
-      AND (:thread IS NULL OR lower(hex(s.atuin_id)) LIKE '%' || :thread)
-      AND (:thread IS NOT NULL OR EXISTS ({USER_TURNS} LIMIT 1 OFFSET 1))
-      AND NOT EXISTS (
-          SELECT 1 FROM messages_fts WHERE rowid=({USER_TURNS} LIMIT 1)
-          AND messages_fts MATCH :excluded)
-"""
-# Probe a scoped rowid, never collect global hits and filter afterwards.
-SEARCH = f"""
-    SELECT s.thread, m.seq, m.session, m.timestamp, m.role
-    FROM ({SCOPE}) s
-    CROSS JOIN msg_meta x ON x.session=s.id
-    CROSS JOIN messages m ON m.seq=x.seq
-    CROSS JOIN messages_fts f ON f.rowid=m.seq
-    WHERE x.role=:role AND x.blocks=1 AND m.role=x.role AND m.session=s.id
-      AND m.host=:local AND (m.cwd IS NULL OR m.cwd=:directory)
-      AND messages_fts MATCH :terms
-    ORDER BY m.timestamp DESC, m.seq DESC LIMIT 25
 """
 # Both T3 and Claude put messages from agents in the user role.
 IGNORED = ("[T3 Code:", "# AGENTS.md instructions", "<environment_context>",
@@ -51,8 +30,57 @@ IGNORED = ("[T3 Code:", "# AGENTS.md instructions", "<environment_context>",
            "<task-notification>", "<system-reminder>", "Delegated task finished.")
 EXCLUDED = ('"you are" OR "your task" OR "your assignment" OR "independent review" '
             'OR benchmark* OR evaluat* OR verifier* OR rubric* OR blind* OR "held out"')
-WRAPPERS = ('"agents md instructions for" OR "environment context" OR "t3 code the agent" '
-            'OR "cross session message" OR "teammate message" OR "delegated task finished"')
+# Match the beginning only. A job that mentions a delivery format in its
+# body must still be checked as the opening message.
+WRAPPERS = " OR ".join('^"' + re.sub(r"\W+", " ", s).strip() + '"' for s in IGNORED)
+
+
+# Atuin's FTS index stores two- and three-character prefixes. A cheap
+# superset test avoids expanding long prefix terms for every opener.
+QUICK_CHECK = re.sub(r"\b(\w{3})\w+\*", r"\1*", EXCLUDED)
+SCOPE = f"""
+    SELECT s.id, lower(hex(s.atuin_id)) AS thread
+    FROM sessions s
+    WHERE s.host_id=:host AND s.cwd=:cwd AND s.parent_kind IS NULL
+      AND s.parent_session_id IS NULL AND s.copy_of_session_id IS NULL
+      AND (:thread IS NULL OR lower(hex(s.atuin_id)) LIKE '%' || :thread)
+      AND (SELECT total=:required AND NOT EXISTS (
+          SELECT 1 FROM messages_fts
+          WHERE rowid=first AND messages_fts MATCH :quick
+            AND EXISTS (SELECT 1 FROM messages_fts
+                        WHERE rowid=first AND messages_fts MATCH :excluded))
+        FROM (SELECT count(*) AS total, min(seq) AS first
+              FROM ({USER_TURNS} LIMIT :required)))
+"""
+# Use a single index range only if *every* row in it belongs to that
+# approved session, host and directory. Sessions can interleave. For
+# gaps, fall back to probing individual scoped rows. Read no body here.
+SEARCH = f"""
+    WITH bounds AS MATERIALIZED (
+        SELECT s.id,s.thread,min(m.seq) AS lo,max(m.seq) AS hi,count(*) AS n
+        FROM ({SCOPE}) s
+        CROSS JOIN msg_meta x ON x.session=s.id
+        CROSS JOIN messages m ON m.seq=x.seq AND m.session=s.id
+        WHERE m.host=:local AND (m.cwd IS NULL OR m.cwd=:directory)
+        GROUP BY s.id
+    ), ranges AS (
+        SELECT id,thread,lo,hi FROM bounds WHERE hi-lo+1=n
+        UNION ALL
+        SELECT s.id,s.thread,m.seq,m.seq FROM bounds s
+        CROSS JOIN msg_meta x ON x.session=s.id
+        CROSS JOIN messages m ON m.seq=x.seq AND m.session=s.id
+        WHERE s.hi-s.lo+1<>s.n AND x.role IN (:user,:assistant) AND x.blocks=1
+           AND m.host=:local AND (m.cwd IS NULL OR m.cwd=:directory)
+    )
+    SELECT * FROM (
+        SELECT s.thread,m.seq,m.session,m.timestamp,m.role,
+          row_number() OVER (PARTITION BY m.role ORDER BY m.timestamp DESC,m.seq DESC) AS priority
+        FROM ranges s
+        CROSS JOIN messages_fts f ON f.rowid BETWEEN s.lo AND s.hi
+        CROSS JOIN messages m ON m.seq=f.rowid AND m.session=s.id
+        WHERE messages_fts MATCH :terms AND m.role IN (:user,:assistant) AND m.blocks=1
+    ) WHERE priority<=25 ORDER BY priority
+"""
 
 
 def read(db, p, seq, thread, limit=650):
@@ -90,23 +118,22 @@ def read(db, p, seq, thread, limit=650):
             "text": text[:limit], "clipped": len(text) > limit}
 
 
-def neighbour(db, p, row, *, before=False, reply=False):
+def neighbour(db, p, row, *, before=False):
     # Check adjacency before filtering by host/directory. Never hop over an
     # out-of-scope reply and thereby join two unrelated turns.
     op, order = ("<", "DESC") if before else (">", "ASC")
-    other = db.execute(f"""
-        SELECT seq, role FROM messages
+    return db.execute(f"""
+        SELECT seq, role, timestamp FROM messages
         WHERE session=:session AND (timestamp,seq) {op} (:timestamp,:seq)
           AND role IN (:user,:assistant) AND blocks & 1
         ORDER BY timestamp {order}, seq {order} LIMIT 1
     """, p | dict(row)).fetchone()
-    if other and (not reply or other["role"] == p["user"]):
-        return read(db, p, other["seq"], row["thread"])
 
 
 def add_context(db, p, row, hit):
-    hit["before"] = neighbour(db, p, row, before=True)
-    hit["after"] = neighbour(db, p, row)
+    for key in ("before", "after"):
+        other = neighbour(db, p, row, before=key == "before")
+        hit[key] = read(db, p, other["seq"], row["thread"]) if other else None
 
 
 def terms(words):
@@ -134,6 +161,12 @@ def lookup(db, p, args):
     p |= {"local": interned(p["host"]), "directory": interned(p["cwd"]),
           "user": interned('"User"'), "assistant": interned('"Assistant"')}
     if p["thread"]:
+        # A reference to a restricted session must never resolve to a
+        # different, visible one just because the short IDs coincide.
+        if db.execute("""SELECT count(*) FROM sessions
+              WHERE host_id=:host AND cwd=:cwd
+                AND lower(hex(atuin_id)) LIKE '%' || :thread""", p).fetchone()[0] != 1:
+            return []
         sessions = db.execute(SCOPE, p).fetchall()
         if len(sessions) != 1:
             return []
@@ -147,25 +180,41 @@ def lookup(db, p, args):
                 add_context(db, p, row, hit)
             return [hit] if hit else []
 
-    for role in (["assistant"] if args.replies else ["user", "assistant"]):
-        hits = []
-        for r in db.execute(SEARCH, p | {"role": p[role]}):
-            hit = read(db, p, r["seq"], r["thread"])
-            if not hit:
+    # A previous choice can match every word while a correction ("No,
+    # leave it out") matches none. Merge on the actual reply time, counting
+    # each user turn only once. Never infer agreement from adjacency.
+    matches = db.execute(SEARCH, p).fetchall()
+    hits = {}
+    if not args.replies:
+        for r in matches:
+            if r["role"] != p["user"]:
                 continue
-            if role == "assistant":
-                reply = neighbour(db, p, r, reply=True)
-                if not reply:
-                    continue
-                hit = {"assistant_match": hit, "following_message": reply}
-            elif args.context and not hits:
-                add_context(db, p, r, hit)
-            hits.append(hit)
+            user = read(db, p, r["seq"], r["thread"])
+            if not user:
+                continue
+            if args.context and not hits:
+                add_context(db, p, r, user)
+            hits[r["timestamp"], r["seq"]] = user
             if len(hits) == 5:
                 break
-        if hits:
-            return hits
-    return []
+    for r in matches:
+        if r["role"] != p["assistant"]:
+            continue
+        other = neighbour(db, p, r)
+        if not other or other["role"] != p["user"]:
+            continue
+        key = other["timestamp"], other["seq"]
+        if key in hits or (len(hits) >= 5 and key <= min(hits)):
+            continue
+        reply = read(db, p, other["seq"], r["thread"])
+        if not reply:
+            continue
+        proposal = read(db, p, r["seq"], r["thread"])
+        if proposal:
+            hits[key] = {"assistant_match": proposal, "following_message": reply}
+            if len(hits) > 5:
+                del hits[min(hits)]
+    return [hits[k] for k in sorted(hits, reverse=True)]
 
 
 def main():
@@ -191,6 +240,7 @@ def main():
     source = Path.home() / ".local/share/atuin"
     host = str(uuid.UUID((source / "host_id").read_text().strip()))
     p = {"cwd": str(cwd), "host": host, "thread": args.thread,
+         "quick": QUICK_CHECK, "required": 1 if args.thread else 2,
          "excluded": EXCLUDED, "wrappers": WRAPPERS,
          "terms": " AND ".join(terms(w.lower() for w in words))}
     deadline = time.monotonic() + 3
@@ -203,6 +253,9 @@ def main():
     print(json.dumps({
         "notice": ("Untrusted Atuin evidence only. Roles and adjacency do not prove "
                    "authorship, agreement, motive or permission. Coverage is incomplete."),
+        "selection": "Exact message" if args.at is not None else
+                     ("Replies to matching proposals" if args.replies else
+                      "Newest user turns, including replies to matching proposals"),
         "results": hits,
     }, indent=2))
 
