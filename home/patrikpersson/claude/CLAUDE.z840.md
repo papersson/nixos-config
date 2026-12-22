@@ -92,7 +92,7 @@ Skip self-contained tasks and questions the current context settles for this ver
 
 The `atuin-daemon` user service captures Claude Code, Codex and Antigravity threads. Atuin also holds shell history and syncs with the Mac (`services.atuin`, port 8888, tailnet only). Check the host. Coverage varies by agent.
 
-- Without MCP, `atuin threads search --limit 5 --style json -- <words>` searches across projects. Filter on `session.cwd` before displaying previews. For an authorised thread, pipe `atuin threads show <id> --style ndjson` through `jq` to return only nearby text. Count `kind == "message"` rows from zero around `message_index`. Use `session.atuin_id` or its last 8 characters.
+- Without MCP, `atuin threads search --limit 5 --style json -- <words>` searches across projects. Filter by `.session.cwd` before displaying `[.session.atuin_id, .message_index, .preview.text]` for each hit in `jq`. Hits omit the speaker. For an authorised thread, pipe `atuin threads show <id> --style ndjson` through `jq` to check roles and nearby text. Count `kind == "message"` rows from zero around `message_index`. The ID’s last 8 characters suffice.
 - To hand a thread to another agent: `atuin resume <id> --in <agent> --print`, with `<agent>` `claude-code` or `codex`. It writes the thread out as a new session of that agent and prints the command that resumes it. `--fork` instead makes a new session of the thread's own agent with the same history.
 - Use Atuin directly for a specific exchange. Reserve `worklog` for reports, runbooks or recurring corrections across sessions. Its optional `triage` can send turns to Gemini. Respect sharing limits.
 
