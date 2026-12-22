@@ -104,6 +104,10 @@ The `atuin-daemon` user service captures Claude Code, Codex and Antigravity. Cov
 - To hand a thread to another agent: `atuin resume <id> --in <agent> --print`, with `<agent>` `claude-code` or `codex`. It writes the thread out as a new session of that agent and prints the command that resumes it. `--fork` instead makes a new session of the thread's own agent with the same history.
 - Use Atuin directly for a specific exchange. Reserve `worklog` for reports, runbooks or recurring corrections across sessions. Its optional `triage` can send turns to Gemini. Respect sharing limits.
 
+## Automatic pushes for nixos-config
+
+On z840 the `nixos-config-push` user timer pushes committed `~/nixos-config` changes on `main` to GitHub every two minutes, including manual and agent commits. Use a separate branch for work that should stay local. If pushes fail, inspect `journalctl --user -u nixos-config-push`. The timer retries without merging or force-pushing.
+
 ## Nightly tool bumps
 
-The `nightly-bump` user timer (04:30) updates Claude Code, the papershop skills, Codex, Atuin and Antigravity, rebuilds once and commits to `~/nixos-config` (never pushes). Rex is bumped by hand, because its update ends every session. If a tool misbehaves overnight, `journalctl --user -u nightly-bump` and `git -C ~/nixos-config log` show what changed. Tailscale SSH sessions and Rex panes don't set `XDG_RUNTIME_DIR`, so prefix `systemctl --user` and `journalctl --user` with `XDG_RUNTIME_DIR=/run/user/1000`.
+The `nightly-bump` user timer (04:30) updates Claude Code, the papershop skills, Codex, Atuin and Antigravity, rebuilds once and commits to `~/nixos-config`. Rex is bumped by hand, because its update ends every session. If a tool misbehaves overnight, `journalctl --user -u nightly-bump` and `git -C ~/nixos-config log` show what changed. Tailscale SSH sessions and Rex panes don't set `XDG_RUNTIME_DIR`, so prefix `systemctl --user` and `journalctl --user` with `XDG_RUNTIME_DIR=/run/user/1000`.

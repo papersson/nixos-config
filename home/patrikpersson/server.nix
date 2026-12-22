@@ -51,6 +51,37 @@ in
     Install.WantedBy = [ "default.target" ];
   };
 
+  # Pick up commits from every writer, including agents and the bump helpers.
+  # An idle tick only reads local Git refs. A failed push retries on the next tick.
+  systemd.user.services.nixos-config-push = {
+    Unit.Description = "Push committed z840 nixos-config main updates to GitHub";
+    Service = {
+      Type = "oneshot";
+      WorkingDirectory = "%h/nixos-config";
+      TimeoutStartSec = "90s";
+      Environment = [
+        "GIT_TERMINAL_PROMPT=0"
+        "\"GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=15\""
+      ];
+      ExecStart = let
+        push = pkgs.writeShellApplication {
+          name = "nixos-config-push";
+          runtimeInputs = [ pkgs.git pkgs.openssh ];
+          text = builtins.readFile ./nixos-config-push.sh;
+        };
+      in "${lib.getExe push} git@github.com:papersson/nixos-config.git";
+    };
+  };
+  systemd.user.timers.nixos-config-push = {
+    Unit.Description = "Check for unpushed nixos-config commits every two minutes";
+    Timer = {
+      OnCalendar = "*:0/2";
+      AccuracySec = "5s";
+      Persistent = true;
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+
   # Nightly bump of Claude Code, papershop skills, Codex, Atuin and Antigravity: one
   # rebuild, one local commit, reverted on failure. See nightly-bump.sh for
   # what it leaves out (Rex) and why. Run now: `systemctl --user start

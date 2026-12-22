@@ -8,7 +8,7 @@
 # every z840 session. Bump it by hand with `nix flake update rex`.
 #
 # Skips the night when the repo has uncommitted changes, so it never commits
-# someone's work in progress. Commits locally; pushing stays manual.
+# someone's work in progress. The nixos-config-push timer publishes main.
 
 repo="$HOME/nixos-config"
 cd "$repo"
