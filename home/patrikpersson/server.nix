@@ -452,6 +452,15 @@ in
   };
 
   home.packages = with pkgs; [
+    (writeTextFile {
+      name = "atuin-recall";
+      destination = "/bin/atuin-recall";
+      executable = true;
+      text = "#!${python314}/bin/python3.14 -I\n" + builtins.readFile ./atuin-recall/recall.py;
+      checkPhase = ''
+        ${python314}/bin/python3.14 -I ${./atuin-recall/test.py} "$target"
+      '';
+    })
     ripgrep
     fd
     bat
