@@ -115,15 +115,25 @@ with tempfile.TemporaryDirectory() as work:
     message(66, 1, "Hello again.", session=22)
     message(67, 1, "Print the opening hours.", session=23)
     message(68, 1, "The opening password changed.", session=23)
+    mixed = home / "Code/papershop"
+    mixed.mkdir(parents=True)
+    (mixed / "notes").mkdir()
+    (home / "alias").symlink_to(mixed, target_is_directory=True)
+    db.execute("INSERT INTO interned VALUES (?,?)", (6, str(mixed)))
+    db.execute("INSERT INTO sessions VALUES (?,?,?,?,NULL,NULL,NULL)",
+               (24, UUID(int=24).bytes, str(host), str(mixed)))
+    message(69, 1, "Use a glass jar.", session=24, cwd=6)
+    message(70, 1, "Change the jar to ceramic.", session=24, cwd=6)
     db.commit()
 
-    def run(*args, ok=True):
-        result = subprocess.run([sys.executable, "-I", program, *args], cwd=project,
+    def run(*args, ok=True, cwd=project):
+        result = subprocess.run([sys.executable, "-I", program, *args], cwd=cwd,
                                 env={"HOME": work}, capture_output=True, timeout=5)
         if ok:
             result.check_returncode()
             return json.loads(result.stdout)["results"]
         assert result.returncode and not result.stdout
+        return result.stderr
 
     results = run("lantern", "guide")
     assert [r["ref"] for r in results] == ["00000001:1", "00000001:0"]
@@ -167,6 +177,13 @@ with tempfile.TemporaryDirectory() as work:
     for words in [("bulletin",), ("afternoon", "notices"),
                   ("weekly", "schedule"), ("opening", "hours")]:
         assert "next_user_partial_match" not in run(*words)[0]
+    # A name alone is not permission across a mixed checkout. Resolve aliases,
+    # block discovery in every subdirectory and keep an exact source usable.
+    for path in (mixed, mixed / "notes", home / "alias"):
+        assert b"Mixed project" in run("--cwd", str(path), "jar", ok=False)
+    assert b"Mixed project" in run("jar", ok=False, cwd=mixed)
+    assert run("--cwd", str(mixed), "--thread", "00000018", "jar")[0]["text"].endswith("ceramic.")
+    assert run("--cwd", str(mixed), "--thread", "00000001", "lantern") == []
     # Resolve a short ID before screening. A hidden session with the same
     # suffix makes the reference ambiguous, even if only one is eligible.
     db.execute("UPDATE sessions SET atuin_id=? WHERE id=18", (UUID(int=2**32+17).bytes,))

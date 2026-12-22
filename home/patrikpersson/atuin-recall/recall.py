@@ -270,6 +270,11 @@ def main():
     cwd = args.cwd.resolve()
     if not cwd.is_dir() or cwd in (Path("/"), Path.home(), Path.home() / "Code"):
         parser.error("choose the authorised project directory")
+    # This checkout also runs restricted jobs that can look like ordinary
+    # user conversations. Require a known source before opening the archive.
+    if not args.thread and cwd.is_relative_to((Path.home() / "Code/papershop").resolve()):
+        parser.error("Mixed project. Use a known, authorised --thread from project notes "
+                     "or stop. Do not retry with broader tools.")
     source = Path.home() / ".local/share/atuin"
     host = str(uuid.UUID((source / "host_id").read_text().strip()))
     p = {"cwd": str(cwd), "host": host, "thread": args.thread,
