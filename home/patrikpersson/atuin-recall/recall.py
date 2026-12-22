@@ -12,15 +12,28 @@ import time
 import uuid
 
 
-# Search only this host and exact session directory. CROSS JOIN keeps FTS
-# probes downstream of scope/role checks, including on an empty result.
-SCOPE = """
+# Parent links miss standalone jobs. Require a follow-up during discovery
+# and check the opener BEFORE reading any message bodies. T3 can start a
+# lasting conversation with an agent handoff. Don't count those wrappers
+# or injected instructions as human turns.
+USER_TURNS = """
+    SELECT i.seq FROM msg_meta i WHERE i.session=s.id AND i.role=:user AND i.blocks=1
+      AND NOT EXISTS (SELECT 1 FROM messages_fts WHERE rowid=i.seq
+                      AND messages_fts MATCH :wrappers)
+    ORDER BY i.seq
+"""
+SCOPE = f"""
     SELECT s.id, lower(hex(s.atuin_id)) AS thread
     FROM sessions s
     WHERE s.host_id=:host AND s.cwd=:cwd AND s.parent_kind IS NULL
       AND s.parent_session_id IS NULL AND s.copy_of_session_id IS NULL
       AND (:thread IS NULL OR lower(hex(s.atuin_id)) LIKE '%' || :thread)
+      AND (:thread IS NOT NULL OR EXISTS ({USER_TURNS} LIMIT 1 OFFSET 1))
+      AND NOT EXISTS (
+          SELECT 1 FROM messages_fts WHERE rowid=({USER_TURNS} LIMIT 1)
+          AND messages_fts MATCH :excluded)
 """
+# Probe a scoped rowid, never collect global hits and filter afterwards.
 SEARCH = f"""
     SELECT s.thread, m.seq, m.session, m.timestamp, m.role
     FROM ({SCOPE}) s
@@ -36,6 +49,10 @@ SEARCH = f"""
 IGNORED = ("[T3 Code:", "# AGENTS.md instructions", "<environment_context>",
            "<cross-session-message", "<teammate-message", "<local-command-",
            "<task-notification>", "<system-reminder>", "Delegated task finished.")
+EXCLUDED = ('"you are" OR "your task" OR "your assignment" OR "independent review" '
+            'OR benchmark* OR evaluat* OR verifier* OR rubric* OR blind* OR "held out"')
+WRAPPERS = ('"agents md instructions for" OR "environment context" OR "t3 code the agent" '
+            'OR "cross session message" OR "teammate message" OR "delegated task finished"')
 
 
 def read(db, p, seq, thread, limit=650):
@@ -64,7 +81,8 @@ def read(db, p, seq, thread, limit=650):
     if not text or text.startswith(IGNORED):
         return None
     # Defence in depth only. The caller must rule out sensitive tasks first.
-    if re.search(r"(?i)\b(password|passphrase|api[ _-]?key|bearer|private key|access[ _-]?token)\b", text):
+    if re.search(r"(?i)\b(password|passphrase|api[ _-]?key|bearer|private key|access[ _-]?token|"
+                 r"benchmarks?|evaluat\w*|verifier\w*|blind\w*|rubric\w*|held[ -]out)\b", text):
         return None
     date = datetime.fromtimestamp(row["timestamp"] / 1000).astimezone()
     return {"ref": f"{thread[-8:]}:{row['position']}", "date": date.isoformat(timespec="seconds"),
@@ -173,6 +191,7 @@ def main():
     source = Path.home() / ".local/share/atuin"
     host = str(uuid.UUID((source / "host_id").read_text().strip()))
     p = {"cwd": str(cwd), "host": host, "thread": args.thread,
+         "excluded": EXCLUDED, "wrappers": WRAPPERS,
          "terms": " AND ".join(terms(w.lower() for w in words))}
     deadline = time.monotonic() + 3
     db = sqlite3.connect((source / "threads.db").as_uri() + "?mode=ro", uri=True, timeout=0.1)

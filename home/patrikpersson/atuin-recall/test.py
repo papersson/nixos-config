@@ -63,6 +63,20 @@ with tempfile.TemporaryDirectory() as work:
     message(18, 1, "yes", cwd=99)
     message(19, 1, "no")
     message(20, 1, '<cross-session-message from="agent">lantern guide</cross-session-message>')
+    for session in (7, 8, 9, 10, 11):
+        db.execute("INSERT INTO sessions VALUES (?,?,?,?,NULL,NULL,NULL)",
+                   (session, UUID(int=session).bytes, str(host), str(project)))
+    message(21, 1, "You are a benchmark judge.", session=7)
+    message(22, 2, "Lantern guide?", session=7)
+    message(23, 1, "Lantern guide in red.", session=7)
+    message(24, 1, "Lantern guide in brown.", session=8)
+    message(25, 1, "Let's use the lantern guide in an evaluation.", session=9)
+    message(26, 1, "Lantern guide in yellow.", session=9)
+    message(27, 1, "# AGENTS.md instructions for the project", session=10)
+    message(28, 1, "Lantern guide in white.", session=10)
+    message(29, 1, "[T3 Code: the agent writing] Machine brief", session=11)
+    message(30, 1, "Let's discuss the compass.", session=11)
+    message(31, 1, "Keep the compass on the walk.", session=11)
     db.commit()
 
     def run(*args, ok=True):
@@ -83,6 +97,10 @@ with tempfile.TemporaryDirectory() as work:
     assert run("--thread", "00000001", "--at", "1", "--context") == [around]
     assert run("--thread", "00000001", "--at", "1") == [results[0]]
     assert run("--thread", "00000002", "--at", "0") == []
+    assert run("--thread", "00000007", "--at", "2") == []
+    assert run("--thread", "00000008", "--at", "0")[0]["text"].endswith("brown.")
+    assert run("--thread", "00000009", "--replies", "lantern") == []
+    assert len(run("compass")) == 2
     assert run("--thread", "00000001", "--at", "7") == []
     assert run("--thread", "00000001", "--at", "3") == []
     assert run("manual")[0]["following_message"]["ref"] == "00000001:4"
