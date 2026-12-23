@@ -44,6 +44,21 @@ let
     "#!${pkgs.python3}/bin/python3\n"
     + lib.concatStringsSep "\n" (lib.tail (lib.splitString "\n" (builtins.readFile ./scripts/sync-plugin-skills.py)))
   );
+
+  # Tells an agent in T3 Code when Patrik hasn't written in its thread for over
+  # an hour, so its next reply makes sense without the earlier messages.
+  # Test: python3 home/patrikpersson/test-patrik-away-note.py
+  patrikAwayNote = [
+    {
+      hooks = [
+        {
+          type = "command";
+          command = "${pkgs.python3}/bin/python3 ${./scripts/patrik-away-note.py}";
+          timeout = 5;
+        }
+      ];
+    }
+  ];
 in
 {
   programs.claude-code = {
@@ -205,6 +220,8 @@ in
           ];
         }
       ];
+      hooks.UserPromptSubmit = patrikAwayNote;
+      hooks.PostToolUse = patrikAwayNote;
       # Fullscreen TUI — preferred regardless of host.
       tui = "fullscreen";
     };
