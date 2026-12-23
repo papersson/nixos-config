@@ -35,6 +35,7 @@ let
     "fix-text"
     "fix-visual"
     "ui"
+    "digital-textbook"
   ];
 
   # Materializes runtime Claude Code plugin skills into ~/.agents/.materialized/
