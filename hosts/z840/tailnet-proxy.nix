@@ -33,6 +33,7 @@ let
   # Same DNS record as above; the folder must be readable by the caddy user.
   tailnetSites = {
     "manual.papersson.com" = "/tank/manual/site";
+    "library.papersson.com" = "/tank/library/site";
   };
 in
 {

@@ -120,6 +120,11 @@ Datasets (`zfs list -r tank`):
   `patrikpersson`, world-readable for Caddy. Created with
   `zfs create -o mountpoint=legacy tank/manual`; same snapshots as the archive.
   `/tank/manual/README.md` says how to add a guide.
+- `tank/library` — digital books (single HTML files), served at
+  `https://library.papersson.com` (tailnet only) by Caddy from `site/`. Owned
+  by `patrikpersson`, world-readable for Caddy. Created with
+  `zfs create -o mountpoint=legacy tank/library`; same snapshots as the archive.
+  `/tank/library/README.md` says how to add a book.
 
 > **Gotcha — new dataset + its consumer in one rebuild.** If you `zfs
 > create` a dataset and enable a service that writes to it in the *same*
