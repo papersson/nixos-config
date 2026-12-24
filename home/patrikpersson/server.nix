@@ -8,6 +8,23 @@ let
     + "\n"
     + builtins.readFile ./claude/CLAUDE.common.md
   );
+
+  # The second Atuin (systemd.user.services.atuin-t3 below). auto_sync is off
+  # so it never downloads the whole archive; its timer pushes instead.
+  atuinT3Env = [
+    "HOME=/home/patrikpersson/.local/share/atuin-t3"
+    "ATUIN_CONFIG_DIR=${pkgs.writeTextDir "config.toml" ''
+      auto_sync = false
+      update_check = false
+      sync_address = "http://127.0.0.1:8888"
+      [daemon]
+      enabled = true
+      autostart = false
+      socket_path = "/run/user/1000/atuin-t3.sock"
+      [threads]
+      enabled = true
+    ''}"
+  ];
 in
 {
   imports = [ ./nvim.nix ./claude.nix ./codex.nix ];
@@ -77,6 +94,47 @@ in
     Timer = {
       OnCalendar = "*:0/2";
       AccuracySec = "5s";
+      Persistent = true;
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+
+  # T3 Code runs Gemini (Antigravity) in a folder of its own that Atuin doesn't
+  # look in, so those conversations never reached the archive. This second,
+  # push-only Atuin captures that folder and uploads it to the same sync server,
+  # from where the main one receives it like any other machine's. It has its own
+  # home, store and host id: two daemons must never write one store. It reads
+  # T3's files and changes none. Log: `journalctl --user -u atuin-t3`.
+  systemd.user.services.atuin-t3 = {
+    Unit.Description = "Atuin capture of T3 Code's Gemini conversations";
+    Service = {
+      Environment = atuinT3Env;
+      ExecStartPre = "${lib.getExe (pkgs.writeShellApplication {
+        name = "atuin-t3-prepare";
+        runtimeInputs = [ pkgs.coreutils pkgs.sqlite ];
+        text = builtins.readFile ./atuin-t3.sh;
+      })} /home/patrikpersson/.local/share/atuin /home/patrikpersson/.t3/userdata/providers/antigravity";
+      ExecStart = "${lib.getExe pkgs.atuin} daemon start";
+      Restart = "on-failure";
+      RestartSec = "30s";
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
+  systemd.user.services.atuin-t3-push = {
+    Unit = {
+      Description = "Upload T3 Code's Gemini conversations to the Atuin sync server";
+      After = [ "atuin-t3.service" ];
+    };
+    Service = {
+      Type = "oneshot";
+      Environment = atuinT3Env;
+      ExecStart = "${lib.getExe pkgs.atuin} store push";
+    };
+  };
+  systemd.user.timers.atuin-t3-push = {
+    Unit.Description = "Upload T3 Code's Gemini conversations every five minutes";
+    Timer = {
+      OnCalendar = "*:0/5";
       Persistent = true;
     };
     Install.WantedBy = [ "timers.target" ];
