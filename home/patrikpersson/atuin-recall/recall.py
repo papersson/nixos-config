@@ -20,8 +20,7 @@ USER_TURNS = """
     SELECT i.seq FROM msg_meta i JOIN messages u ON u.seq=i.seq
     WHERE i.session=s.id AND i.role=:user AND i.blocks=1
       AND u.host=:local AND (u.cwd IS NULL OR u.cwd=:directory)
-      AND NOT EXISTS (SELECT 1 FROM messages_fts WHERE rowid=i.seq
-                      AND messages_fts MATCH :wrappers)
+      AND i.seq NOT IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH :wrappers)
     ORDER BY i.seq
 """
 # Both T3 and Claude put messages from agents in the user role.
@@ -35,20 +34,16 @@ EXCLUDED = ('"you are" OR "your task" OR "your assignment" OR "independent revie
 WRAPPERS = " OR ".join('^"' + re.sub(r"\W+", " ", s).strip() + '"' for s in IGNORED)
 
 
-# Atuin's FTS index stores two- and three-character prefixes. A cheap
-# superset test avoids expanding long prefix terms for every opener.
-QUICK_CHECK = re.sub(r"\b(\w{3})\w+\*", r"\1*", EXCLUDED)
+# Ask the full-text index once for all matching rows and look each opener up
+# in that list. Asking again for every row took 41 seconds in a busy project.
 SCOPE = f"""
     SELECT s.id, lower(hex(s.atuin_id)) AS thread
     FROM sessions s
     WHERE s.host_id=:host AND s.cwd=:cwd AND s.parent_kind IS NULL
       AND s.parent_session_id IS NULL AND s.copy_of_session_id IS NULL
       AND (:thread IS NULL OR lower(hex(s.atuin_id)) LIKE '%' || :thread)
-      AND (SELECT total=:required AND NOT EXISTS (
-          SELECT 1 FROM messages_fts
-          WHERE rowid=first AND messages_fts MATCH :quick
-            AND EXISTS (SELECT 1 FROM messages_fts
-                        WHERE rowid=first AND messages_fts MATCH :excluded))
+      AND (SELECT total=:required AND first NOT IN (
+          SELECT rowid FROM messages_fts WHERE messages_fts MATCH :excluded)
         FROM (SELECT count(*) AS total, min(seq) AS first
               FROM ({USER_TURNS} LIMIT :required)))
 """
@@ -296,14 +291,14 @@ def main():
     source = Path.home() / ".local/share/atuin"
     host = str(uuid.UUID((source / "host_id").read_text().strip()))
     p = {"cwd": str(cwd), "host": host, "thread": args.thread,
-         "quick": QUICK_CHECK, "required": 1 if args.thread else 2,
+         "required": 1 if args.thread else 2,
          "excluded": EXCLUDED, "wrappers": WRAPPERS,
          "terms": " AND ".join(terms(w.lower() for w in words)),
          "overlap": " OR ".join(terms(w.lower() for w in words if len(w) >= 4))
                     if len(words) > 1 else ""}
-    # Leave room in a five-second lookup for process startup and output.
-    # A very large project can exceed three seconds during a rebuild.
-    deadline = time.monotonic() + 4
+    # A lookup normally takes a second or two. Patrik would rather wait a minute
+    # than have an agent work without the answer, so this only stops a stuck one.
+    deadline = time.monotonic() + 60
     db = sqlite3.connect((source / "threads.db").as_uri() + "?mode=ro", uri=True, timeout=0.1)
     try:
         db.set_progress_handler(lambda: time.monotonic() > deadline, 2000)

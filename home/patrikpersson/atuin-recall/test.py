@@ -204,7 +204,7 @@ with tempfile.TemporaryDirectory() as work:
     recall = runpy.run_path(str(program))
     params = dict(host=str(host), cwd=str(project), local=4, directory=5,
                   user=1, assistant=2, thread=None, required=2,
-                  quick=recall["QUICK_CHECK"], excluded=recall["EXCLUDED"],
+                  excluded=recall["EXCLUDED"],
                   wrappers=recall["WRAPPERS"])
     spans = db.execute(recall["RANGES"] + "SELECT lo,hi FROM ranges", params).fetchall()
     assert (71, 74) in spans
