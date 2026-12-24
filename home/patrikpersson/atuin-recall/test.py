@@ -150,6 +150,58 @@ with tempfile.TemporaryDirectory() as work:
         assert result.returncode and not result.stdout
         return result.stderr
 
+    # Conversations T3 Code holds for Gemini come in under a second host ID.
+    # Without that Atuin they stay out of reach. With it, they are screened and
+    # searched on what was typed, never on the instructions T3 wraps around it.
+    t3 = UUID(int=2)
+    db.execute("INSERT INTO interned VALUES (7,?)", (str(t3),))
+    wrap = ("<t3_code_instructions>\nYou are running in T3 Code. Use the browser.\n</t3_code_instructions>\n"
+            "<user_request>{}</user_request><runtime_info>gemini harness</runtime_info>\n"
+            "<workspace_folders>\n- a folder\n</workspace_folders>").format
+    for session in range(40, 47):
+        db.execute("INSERT INTO sessions VALUES (?,?,?,?,NULL,NULL,NULL)",
+                   (session, UUID(int=session).bytes, str(t3), str(project)))
+    message(80, 1, wrap("Paint the kayak orange."), session=40, host_id=7, packed=True)
+    message(81, 2, "Should the kayak get a stripe?", session=40, host_id=7)
+    message(82, 1, wrap("No stripe."), session=40, host_id=7)
+    message(83, 1, wrap("You are a benchmark judge. Rate the kayak."), session=41, host_id=7)
+    message(84, 1, wrap("Kayak in grey."), session=41, host_id=7)
+    message(85, 1, wrap("[T3 Code: the agent] Kayak brief."), session=42, host_id=7)
+    message(86, 1, wrap("Kayak in teal."), session=42, host_id=7)
+    message(87, 1, wrap("Kayak in pink."), session=43, host_id=7)
+    message(88, 1, wrap("Kayak elsewhere."), session=43, host_id=7, cwd=99)
+    message(89, 1, wrap("Kayak password."), session=44, host_id=7)
+    message(90, 1, wrap("Kayak in black."), session=44, host_id=7)
+    message(91, 1, "<t3_code_instructions>Kayak, cut short", session=45, host_id=7)
+    message(92, 1, wrap("Kayak in ochre."), session=45, host_id=7)
+    message(93, 1, wrap("Kayak from another machine."), session=46, host_id=99)
+    message(94, 1, wrap("Kayak from another machine too."), session=46, host_id=99)
+    # An opener too large to screen hides the whole conversation. Skipping it
+    # would screen the next message in its place.
+    db.execute("INSERT INTO sessions VALUES (?,?,?,?,NULL,NULL,NULL)",
+               (47, UUID(int=47).bytes, str(t3), str(project)))
+    message(95, 1, wrap("Kayak judge. " + "x" * 70000), session=47, host_id=7)
+    message(96, 1, wrap("Kayak in white."), session=47, host_id=7)
+    message(97, 1, wrap("Kayak in cream."), session=47, host_id=7)
+    db.commit()
+    assert run("kayak") == []
+    assert run("--thread", "00000028", "--at", "0") == []
+    second = home / ".local/share/atuin-t3/.atuin/data"
+    second.mkdir(parents=True)
+    meta = sqlite3.connect(second / "meta.db")
+    meta.execute("CREATE TABLE meta(key,value)")
+    meta.execute("INSERT INTO meta VALUES('host_id',?)", (t3.hex,))
+    meta.commit()
+    meta.close()
+    black, stripe, paint = run("kayak")
+    assert black["ref"] == "0000002c:1" and black["text"] == "Kayak in black."
+    assert stripe["following_message"]["text"] == "No stripe."
+    assert paint["ref"] == "00000028:0" and paint["text"] == "Paint the kayak orange."
+    assert run("browser") == [] and run("gemini", "harness") == []
+    assert run("--thread", "00000028", "--at", "2")[0]["text"] == "No stripe."
+    for hidden in ("00000029", "0000002d", "0000002e", "0000002f"):
+        assert run("--thread", hidden, "--at", "1") == []
+
     results = run("lantern", "guide")
     assert [r["ref"] for r in results] == ["00000001:1", "00000001:0"]
     assert results[0]["text"].startswith("Use green")

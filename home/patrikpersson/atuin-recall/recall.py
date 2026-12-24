@@ -26,12 +26,22 @@ USER_TURNS = """
 # Both T3 and Claude put messages from agents in the user role.
 IGNORED = ("[T3 Code:", "# AGENTS.md instructions", "<environment_context>",
            "<cross-session-message", "<teammate-message", "<local-command-",
-           "<task-notification>", "<system-reminder>", "Delegated task finished.")
+           "<task-notification>", "<system-reminder>", "Delegated task finished.",
+           "Delegated task node:", "Context handoff (")
 EXCLUDED = ('"you are" OR "your task" OR "your assignment" OR "independent review" '
             'OR benchmark* OR evaluat* OR verifier* OR rubric* OR blind* OR "held out"')
 # Match the beginning only. A job that mentions a delivery format in its
 # body must still be checked as the opening message.
 WRAPPERS = " OR ".join('^"' + re.sub(r"\W+", " ", s).strip() + '"' for s in IGNORED)
+
+
+# T3 Code runs Gemini in a folder of its own, captured by a second Atuin
+# (atuin-t3 in server.nix) under its own host ID. T3 wraps what was typed there
+# in several thousand characters of instructions. They'd exclude every
+# conversation ("you are running in...") and match words nobody typed, so
+# these sessions are screened and searched on the typed text alone.
+WRAPPED = re.compile(r"<t3_code_instructions>.*?</t3_code_instructions>\s*<user_request>(.*)</user_request>"
+                     r"(?:\s*<(runtime_info|workspace_folders)>.*?</\2>)*\s*", re.S)
 
 
 # Ask the full-text index once for all matching rows and look each opener up
@@ -96,24 +106,8 @@ SEARCH = RANGES + """
 """
 
 
-def reference(db, row, thread):
-    index = db.execute("""SELECT count(*) FROM messages WHERE session=:session
-        AND (timestamp,seq)<(:timestamp,:seq)""", dict(row)).fetchone()[0]
-    return f"{thread[-8:]}:{index}"
-
-
-def read(db, p, seq, thread, limit=650):
-    row = db.execute("""
-        SELECT seq, session, timestamp, role, content, content_z,
-            NOT EXISTS (SELECT 1 FROM messages i WHERE i.session=m.session
-                        AND (i.timestamp,i.seq)>(m.timestamp,m.seq)) AS last
-        FROM messages m WHERE seq=:seq AND host=:local
-          AND (cwd IS NULL OR cwd=:directory) AND blocks=1
-          AND role IN (:user,:assistant)
-          AND length(coalesce(content_z,content)) <= 65536
-    """, p | {"seq": seq}).fetchone()
-    if not row:
-        return None
+def body(row):
+    """The text of a message, or None if it holds anything else."""
     data = row["content"]
     if row["content_z"] is not None:
         reader = zstd.ZstdDecompressor()
@@ -125,6 +119,82 @@ def read(db, p, seq, thread, limit=650):
             set(b) == {"Text"} and isinstance(b["Text"], str) for b in blocks):
         return None
     text = "\n".join(b["Text"] for b in blocks).strip()
+    if row["wrapped"] and text.startswith("<t3_code_instructions>"):
+        typed = WRAPPED.fullmatch(text)
+        return typed[1].strip() if typed else None
+    return text
+
+
+def has(text, query):
+    """Whether text matches a full-text query, judged by the same tokenizer."""
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE VIRTUAL TABLE t USING fts5(body,tokenize='unicode61')")
+    db.execute("INSERT INTO t VALUES (?)", (text,))
+    return db.execute("SELECT 1 FROM t WHERE t MATCH ?", (query,)).fetchone() is not None
+
+
+def t3_scope(db, p):
+    """SCOPE for conversations T3 holds: {session: thread}."""
+    approved = {}
+    for s in db.execute("""SELECT id, lower(hex(atuin_id)) AS thread FROM sessions
+            WHERE host_id=:t3_host AND cwd=:cwd AND parent_kind IS NULL
+              AND parent_session_id IS NULL AND copy_of_session_id IS NULL
+              AND (:thread IS NULL OR lower(hex(atuin_id)) LIKE '%' || :thread)""", p).fetchall():
+        turns = 0
+        for row in db.execute("""SELECT content, content_z, 1 AS wrapped,
+                  length(coalesce(content_z,content)) > 65536 AS large FROM messages
+                WHERE session=:session AND role=:user AND blocks=1 AND host=:t3
+                  AND (cwd IS NULL OR cwd=:directory)
+                ORDER BY timestamp,seq""", p | {"session": s["id"]}):
+            text = None if row["large"] else body(row)
+            if text is None and not turns:
+                break  # An opener that can't be read can't be screened.
+            if not text or text.startswith(IGNORED):
+                continue
+            if not turns and has(text, p["excluded"]):
+                break
+            turns += 1
+            if turns == p["required"]:
+                approved[s["id"]] = s["thread"]
+                break
+    return approved
+
+
+def t3_matches(db, p, approved):
+    rows = []
+    for session, thread in approved.items():
+        for r in db.execute("""SELECT m.seq,m.session,m.timestamp,m.role,m.content,m.content_z,1 AS wrapped,
+                  :thread AS thread FROM messages m
+                WHERE m.session=:session AND m.role IN (:user,:assistant) AND m.blocks=1 AND m.host=:t3
+                  AND (m.cwd IS NULL OR m.cwd=:directory)
+                  AND length(coalesce(m.content_z,m.content)) <= 65536
+                  AND m.seq IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH :terms)""",
+                p | {"session": session, "thread": thread}):
+            text = body(r)
+            if text and has(text, p["terms"]):
+                rows.append(r)
+    return rows
+
+
+def reference(db, row, thread):
+    index = db.execute("""SELECT count(*) FROM messages WHERE session=:session
+        AND (timestamp,seq)<(:timestamp,:seq)""", dict(row)).fetchone()[0]
+    return f"{thread[-8:]}:{index}"
+
+
+def read(db, p, seq, thread, limit=650):
+    row = db.execute("""
+        SELECT seq, session, timestamp, role, content, content_z, host IS :t3 AS wrapped,
+            NOT EXISTS (SELECT 1 FROM messages i WHERE i.session=m.session
+                        AND (i.timestamp,i.seq)>(m.timestamp,m.seq)) AS last
+        FROM messages m WHERE seq=:seq AND host IN (:local,:t3)
+          AND (cwd IS NULL OR cwd=:directory) AND blocks=1
+          AND role IN (:user,:assistant)
+          AND length(coalesce(content_z,content)) <= 65536
+    """, p | {"seq": seq}).fetchone()
+    if not row:
+        return None
+    text = body(row)
     if not text or text.startswith(IGNORED):
         return None
     # Defence in depth only. The caller must rule out sensitive tasks first.
@@ -144,7 +214,7 @@ def neighbour(db, p, row, *, before=False, text_only=True):
     op, order = ("<", "DESC") if before else (">", "ASC")
     return db.execute(f"""
         SELECT seq, session, role, timestamp,
-               (blocks=1 AND host=:local AND (cwd IS NULL OR cwd=:directory)) AS in_scope
+               (blocks=1 AND host IN (:local,:t3) AND (cwd IS NULL OR cwd=:directory)) AS in_scope
         FROM messages
         WHERE session=:session AND (timestamp,seq) {op} (:timestamp,:seq)
           AND role IN (:user,:assistant) AND (NOT :text_only OR blocks & 1)
@@ -197,16 +267,16 @@ def lookup(db, p, args):
     db.execute("BEGIN")
     if not db.execute("SELECT 1 FROM projection_state WHERE generation=10 AND search_index_ready=1").fetchone():
         raise ValueError("unavailable index")
-    p |= {"local": interned(p["host"]), "directory": interned(p["cwd"]),
+    p |= {"local": interned(p["host"]), "t3": interned(p["t3_host"]), "directory": interned(p["cwd"]),
           "user": interned('"User"'), "assistant": interned('"Assistant"')}
     if p["thread"]:
         # A reference to a restricted session must never resolve to a
         # different, visible one just because the short IDs coincide.
         if db.execute("""SELECT count(*) FROM sessions
-              WHERE host_id=:host AND cwd=:cwd
+              WHERE host_id IN (:host,:t3_host) AND cwd=:cwd
                 AND lower(hex(atuin_id)) LIKE '%' || :thread""", p).fetchone()[0] != 1:
             return []
-        sessions = db.execute(SCOPE, p).fetchall()
+        sessions = [tuple(r) for r in db.execute(SCOPE, p)] + list(t3_scope(db, p).items())
         if len(sessions) != 1:
             return []
         if args.at is not None:
@@ -223,6 +293,11 @@ def lookup(db, p, args):
     # leave it out") matches none. Merge on the actual reply time, counting
     # each user turn only once. Never infer agreement from adjacency.
     matches = db.execute(SEARCH, p).fetchall()
+    recovered = t3_matches(db, p, t3_scope(db, p))
+    if recovered:
+        matches = sorted([*matches, *recovered], key=lambda r: (r["timestamp"], r["seq"]), reverse=True)
+        matches = [r for role in (p["user"], p["assistant"])
+                   for r in [m for m in matches if m["role"] == role][:25]]
     hits = {}
     newest = None
     if not args.replies:
@@ -290,7 +365,13 @@ def main():
                      "or stop. Do not retry with broader tools.")
     source = Path.home() / ".local/share/atuin"
     host = str(uuid.UUID((source / "host_id").read_text().strip()))
-    p = {"cwd": str(cwd), "host": host, "thread": args.thread,
+    t3_host = None
+    t3_meta = Path.home() / ".local/share/atuin-t3/.atuin/data/meta.db"
+    if t3_meta.exists():
+        meta = sqlite3.connect(t3_meta.as_uri() + "?mode=ro", uri=True, timeout=0.1)
+        t3_host = str(uuid.UUID(meta.execute("SELECT value FROM meta WHERE key='host_id'").fetchone()[0]))
+        meta.close()
+    p = {"cwd": str(cwd), "host": host, "t3_host": t3_host, "thread": args.thread,
          "required": 1 if args.thread else 2,
          "excluded": EXCLUDED, "wrappers": WRAPPERS,
          "terms": " AND ".join(terms(w.lower() for w in words)),
