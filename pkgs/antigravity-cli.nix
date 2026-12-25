@@ -18,12 +18,12 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "antigravity-cli";
-  version = "1.6.3";
-  build = "6436761342181376";
+  version = "1.6.4";
+  build = "4620199824064512";
 
   src = fetchurl {
     url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/${finalAttrs.version}-${finalAttrs.build}/linux-x64/cli_linux_x64.tar.gz";
-    hash = "sha256-GJbeahQw0dPSRB2sunZ1D6HFJRhqy3vbpP0aF9cnQX0=";
+    hash = "sha256-ZwNMkPvYmlC/R0oQMcKu+KSvkjPum6sIWhA2Ns1Bf/A=";
   };
 
   # The tarball holds the single `antigravity` binary at its top level.
