@@ -12,6 +12,7 @@ class T(unittest.TestCase):
         (self.root / "userdata").mkdir()
         self.db = sqlite3.connect(self.root / "userdata/statev2.sqlite")
         self.db.execute("create table orchestration_v2_projection_threads(thread_id, payload_json)")
+        self.db.execute("create table orchestration_v2_projection_provider_threads(provider_thread_id, payload_json)")
         self.db.execute("create table orchestration_v2_projection_messages(thread_id, role, created_at, payload_json)")
         self.thread("t")
 
@@ -19,7 +20,8 @@ class T(unittest.TestCase):
         self.db.close(); self.d.cleanup()
 
     def thread(self, t, rel=None):
-        self.db.execute("insert into orchestration_v2_projection_threads values(?,?)", (t, json.dumps({"lineage": {"relationshipToParent": rel}}))); self.db.commit()
+        self.db.execute("insert into orchestration_v2_projection_threads values(?,?)", (t, json.dumps({"activeProviderThreadId": "p" + t, "lineage": {"relationshipToParent": rel}})))
+        self.db.execute("insert into orchestration_v2_projection_provider_threads values(?,?)", ("p" + t, json.dumps({"nativeThreadRef": {"nativeId": "own"}}))); self.db.commit()
 
     def wrote(self, hours, by="user", t="t"):
         at = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat().replace("+00:00", "Z")
@@ -29,12 +31,15 @@ class T(unittest.TestCase):
         env = {**os.environ, "T3CODE_HOME": str(self.root), "XDG_STATE_HOME": str(self.root / "state")}
         env.pop("T3CODE_THREAD_ID", None)
         if t: env["T3CODE_THREAD_ID"] = t
-        r = subprocess.run([sys.executable, HOOK], input=raw or json.dumps({"hook_event_name": event, **extra}), env=env, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, HOOK], input=raw or json.dumps({"hook_event_name": event, "session_id": "own", **extra}), env=env, capture_output=True, text=True)
         self.assertEqual((r.returncode, r.stderr), (0, ""))
         return json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"] if r.stdout else None
 
     def test_recent_is_silent(self):
         self.wrote(9); self.wrote(0.9); self.assertIsNone(self.run_hook())
+
+    def test_a_script_started_from_the_tab_is_silent(self):
+        self.wrote(9); self.assertIsNone(self.run_hook("UserPromptSubmit", session_id="script")); self.assertIn("9 hours", self.run_hook("UserPromptSubmit"))
 
     def test_agent_messages_do_not_count(self):
         self.wrote(9); self.wrote(0.1, by="agent"); self.assertIn("9 hours", self.run_hook("UserPromptSubmit"))

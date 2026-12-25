@@ -8,7 +8,7 @@ within the hour.
 
 Runs on UserPromptSubmit (a worker or timer woke the thread) and PostToolUse
 (a long run passed the hour). Reads T3's database read-only. Says nothing
-outside T3, in delegated child threads, and inside subagents, whose reader is
+outside T3, in delegated child threads, in scripts started from a tab, and inside subagents, whose reader is
 another agent. Any problem means silence: a hook must never disturb a run.
 
 Log, for judging whether it helps: ~/.local/state/patrik-away-note/log.jsonl
@@ -26,16 +26,23 @@ AWAY_S = 3600
 REPEAT_S = 3 * 3600  # long runs get compacted, so say it again now and then
 
 
-def last_wrote(db, thread):
-    """(is a top-level thread, when Patrik last wrote there or None)"""
+def last_wrote(db, thread, session):
+    """(is a top-level thread's own session, when Patrik last wrote there or None)
+
+    Scripts started from a tab inherit its T3CODE_THREAD_ID, and some of them
+    run blind agents, so the session must also be the one T3 has for the tab."""
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=1)
     try:
         row = con.execute(
-            "select json_extract(payload_json, '$.lineage.relationshipToParent')"
-            " from orchestration_v2_projection_threads where thread_id = ?",
+            "select json_extract(t.payload_json, '$.lineage.relationshipToParent'),"
+            " json_extract(p.payload_json, '$.nativeThreadRef.nativeId')"
+            " from orchestration_v2_projection_threads t"
+            " join orchestration_v2_projection_provider_threads p"
+            " on p.provider_thread_id = json_extract(t.payload_json, '$.activeProviderThreadId')"
+            " where t.thread_id = ?",
             (thread,),
         ).fetchone()
-        if row is None or row[0] == "subagent":
+        if row is None or row[0] == "subagent" or not session or row[1] != session:
             return False, None
         (at,) = con.execute(
             "select max(created_at) from orchestration_v2_projection_messages"
@@ -73,7 +80,7 @@ def main():
         return
     if name not in ("UserPromptSubmit", "PostToolUse"):
         return
-    top_level, at = last_wrote(Path(home) / "userdata" / "statev2.sqlite", thread)
+    top_level, at = last_wrote(Path(home) / "userdata" / "statev2.sqlite", thread, event.get("session_id"))
     if not top_level:
         return
     now = datetime.now(timezone.utc)
