@@ -93,6 +93,11 @@ Datasets (`zfs list -r tank`):
   written over SSH (recordsize=128K; hourly/daily/weekly/monthly
   snapshots, because the laptop copy is gone once an archive verifies).
   No quota yet; add one when it nears media's size.
+  `z840-home/` holds folders moved off z840's own boot NVMe: `studio` and
+  `scratch` (symlinked from the home directory) and `agent-history`, the
+  Claude, Codex and Gemini transcripts. The Claude and Gemini folders are bind
+  mounts declared in `modules/nixos/zfs-tank.nix`. `~/.codex/sessions` and
+  `~/.codex/archived_sessions` are symlinks.
 - `tank/nix-build` — Nix build scratch (`nix.settings.build-dir`), so big
   builds don't fill the boot NVMe's `/tmp`. Created with
   `zfs create -o mountpoint=legacy -o sync=disabled tank/nix-build`

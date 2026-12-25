@@ -77,6 +77,22 @@
     "/tank/studio"          = { device = "tank/studio";          fsType = "zfs"; };
     "/tank/manual"          = { device = "tank/manual";          fsType = "zfs"; };
     "/tank/library"         = { device = "tank/library";         fsType = "zfs"; };
+  }
+  # Agent transcripts live on the snapshotted archive and appear at the paths the
+  # CLIs use. Mounts, because sandboxes mount their own folder over
+  # ~/.claude/projects, which fails on a symlink. Codex is the exception: it moves
+  # files from sessions/ to archived_sessions/, which can't cross two mounts, so
+  # those two are symlinks made by hand. See docs/storage.md.
+  // lib.mapAttrs (_: dir: {
+    device = "/tank/archive/z840-home/agent-history/${dir}";
+    fsType = "none";
+    options = [ "bind" ];
+    depends = [ "/tank/archive" ];
+  }) {
+    "/home/patrikpersson/.claude/projects" = "claude/projects";
+    "/home/patrikpersson/.gemini/antigravity-cli/conversations" = "gemini/conversations";
+    "/home/patrikpersson/.gemini/antigravity-cli/brain" = "gemini/brain";
+    "/home/patrikpersson/.t3/userdata/providers/antigravity" = "t3/antigravity";
   };
 
   # Never create writable fallback directories on / if the pool is absent.
