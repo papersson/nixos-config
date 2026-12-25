@@ -261,6 +261,10 @@ in
       # Personal global browser skill (shared across z840 and t14; mirrored on carbon).
       ".claude/skills/browser".source = ./claude/skills/browser;
       ".agents/skills/browser".source = ./claude/skills/browser;
+
+      # Personal 3D guide skill: work on z840, render on Modal (also mirrored on carbon).
+      ".claude/skills/3d-guide".source = ./claude/skills/3d-guide;
+      ".agents/skills/3d-guide".source = ./claude/skills/3d-guide;
     }
 
     {
