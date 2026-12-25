@@ -22,7 +22,6 @@ gets you there and lists what goes wrong.
   `python3 farm.py SCENE.py OUT FRAMES --modal` (`HOMELAB_WORK` and
   `HOMELAB_FONT` set as the guide's README says). It is signed in on z840, plans
   and renders remotely, and stops the cards itself.
-  If `farm.py` isn't on `main` yet, it is on the branch `t3/speed-up-3d-rendering`.
 - **Money:** Modal's included $30 a month needs no question. Ask before going
   past it or renting anywhere else. A one-minute film costs about $0.60.
 
