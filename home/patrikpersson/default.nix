@@ -144,9 +144,6 @@ in
       rd = "rmdir";
       g = "git";
       reload = "source ~/.zshrc";
-      rm = "rm -i";
-      cp = "cp -i";
-      mv = "mv -i";
       # Nix flake refs contain `#`, which EXTENDED_GLOB treats as a glob
       # quantifier — zsh fails with "no matches found" before the tool
       # even runs. `noglob` disables globbing for the command's args.
@@ -160,6 +157,13 @@ in
 
     # zsh options + keybinds not covered by HM's typed options.
     initContent = ''
+      # rm/cp/mv ask before overwriting or deleting, but only when somebody
+      # can answer. Agents' shells have no terminal, so the question would
+      # hang the command. Not in shellAliases, which can't be conditional.
+      if [[ -t 0 ]]; then
+        alias rm='rm -i' cp='cp -i' mv='mv -i'
+      fi
+
       # ── Options ─────────────────────────────────────────────────────
       setopt AUTO_CD AUTO_PUSHD PUSHD_IGNORE_DUPS CORRECT EXTENDED_GLOB NO_BEEP
       setopt HIST_REDUCE_BLANKS INC_APPEND_HISTORY
