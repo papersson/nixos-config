@@ -1,6 +1,6 @@
 { pkgs, ... }:
 let
-  tools = with pkgs; [ bash coreutils util-linux restic rclone jq ];
+  tools = with pkgs; [ bash coreutils diffutils util-linux restic rclone jq ];
   health = pkgs.writeShellScriptBin "homelab-health" ''
     export PATH=/run/current-system/sw/bin:${pkgs.lib.makeBinPath tools}
     ${builtins.readFile ./homelab-health.sh}
