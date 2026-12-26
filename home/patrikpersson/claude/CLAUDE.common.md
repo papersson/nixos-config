@@ -43,7 +43,7 @@
 
 ## Visual & motion taste
 
-- **Consider Nano Banana across projects.** Try it where a gesture, setting or visual detail can make an idea click. Check the image at its final size against the source, including facts it implies. Draw exact data, labels and connections in code when precision matters. On z840, Nano Banana 2 is available via the metered Gemini API (`gemini-3.1-flash-image`, `op-agent run` with the `Gemini API` item). Respect the project's spending and data-sharing limits.
+- **Use Nano Banana by default for illustrations across projects.** Look for moments a picture can explain or bring to life. For a series, reuse approved images as references so people and objects stay recognisable. Check each drawing at its final size against the source, including facts it implies. Keep precise data, labels and connections in code. On z840 use the metered Gemini API (`gemini-3.1-flash-image`, `op-agent run` with the `Gemini API` item) within the project's spending and data-sharing limits.
 
 Distilled from Emil Kowalski's craft rules and Patrik's reviews; applies to web UIs, diagrams, walkthroughs, and motion work:
 
