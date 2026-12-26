@@ -22,6 +22,8 @@ Flake configuring two hosts for a single user (`patrikpersson`): the `t14` Think
 
 ## Workflow
 
+- Run `sudo homelab-health` for Z840 storage, UPS and backup status. See `hosts/z840/homelab.nix` and `docs/runbooks/homelab-recovery.md`. Test changes with `bash scripts/test-offsite.sh`.
+
 1. Edit `.nix` files (or assets under `home/patrikpersson/`)
 2. **Stage new files first**: `git add path/to/new.nix`. The flake evaluator only sees git-tracked files; untracked paths fail with `path does not exist`.
 3. Validate: `nix flake check`

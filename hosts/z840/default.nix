@@ -130,6 +130,7 @@ in
     ../../modules/nixos/zfs-tank.nix
     ./resources.nix
     ./ups.nix
+    ./homelab.nix
     ./cache.nix
     ./ci.nix
     ./agent-check.nix
