@@ -68,7 +68,7 @@ in
     Install.WantedBy = [ "default.target" ];
   };
 
-  # One reader on z840 covers both T3 hosts. Give recognition time to finish
+  # One reader on z840 covers all three T3 hosts. Give recognition time to finish
   # before starting the next check, including when carbon has been offline.
   systemd.user.services.transcripts-voice = {
     Unit.Description = "Index sent T3 voice messages locally";

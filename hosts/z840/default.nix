@@ -444,6 +444,15 @@ in
   # secrets/z840-wireguard.conf (see .sops.yaml). nixarr reads the decrypted
   # path to bring up the VPN namespace.
   sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
+  # Separate identity and host pin for the voice reader. Keep labjob SSH independent.
+  sops.secrets.t14_voice = {
+    sopsFile = ../../secrets/z840-voice.yaml;
+    owner = "patrikpersson";
+    mode = "0400";
+  };
+  environment.etc."transcripts/t14_known_hosts".text =
+    "100.103.143.19 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILBcMYkBUe22dUfqKabjJBj7mb/XHg51sXUGSlirNpHc\n";
+
   sops.secrets."wireguard-mullvad" = {
     sopsFile = ../../secrets/z840-wireguard.conf;
     format = "binary";
