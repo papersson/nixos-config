@@ -31,20 +31,18 @@ disko work needs to produce.
 
 ## Data pools are import-only, never reformatted
 
-The z840 will gain a separate ZFS pool `tank` (4× HC550 16 TB raidz2, ~28 TiB) for
-bulk storage (media + other workloads — see `docs/storage.md`). It is not part of
-any host's OS disk, and the single most important rule of a z840 reinstall is:
+The Z840 has two data pools, `tank` (four 16 TB HDDs in RAIDZ2) and `fast`
+(two 2 TB Kingston NVMe drives in a mirror). See `docs/storage.md`.
 
-**`tank` must never appear in a disko spec or any `--mode destroy,format` command.**
+**Keep both data pools out of disko and all formatting commands.**
 
-A pool survives OS reinstalls. You reformat the boot SSD and re-import the untouched
-pool. The data is irreplaceable and there is no offsite backup in early phases, so the
-blast radius of formatting it is total.
+Only the Samsung boot SSD belongs in the OS layout. Identify it by its stable
+by-id path because NVMe numbering can change after a reboot.
 
-- `tank` is created exactly once, by hand (`zpool create ...`), and is import-only
-  forever after. Pool creation is never declarative and never in disko (see the Phase 0
-  boundary in `media-server.md`).
-- On reinstall, once the OS is up, import the existing pool: `zpool import tank`.
+- NixOS imports existing pools at boot. Verify with `zpool status`,
+  `findmnt -M /tank/archive` and `findmnt -M /fast`.
+- If a pool is missing, inspect `sudo zpool import` before importing it by name.
+  Never run `zpool create` during recovery.
 - **`networking.hostId` is load-bearing.** ZFS stamps the pool with the creating host's
   `hostId` and refuses to import a pool owned by a different id without `-f`. A fresh
   install generates a new random `hostId`, which would block the import. z840 pins
@@ -126,7 +124,7 @@ See the secrets conventions in `CLAUDE.md` and `.sops.yaml` for the recipient li
 
 1. **Done.** `hosts/z840/disko.nix` exists (boot SSD only: ext4 + vfat, real NVMe
    by-id) and is wired as a standalone `diskoConfigurations.z840` output that does not
-   touch the running box. The `tank` pool stays out of it (see "Data pools are
+   touch the running box. Both data pools stay out of it (see "Data pools are
    import-only" above). Remaining for full adoption / Path B: import
    `disko.nixosModules.disko` + `./disko.nix` into `nixosConfigurations.z840` and delete
    the `fileSystems`/`swapDevices` lines from `hardware-configuration.nix`, so disko

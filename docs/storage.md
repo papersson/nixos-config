@@ -4,9 +4,12 @@
 workload that needs durable space on the z840. Media is the first tenant
 (see `media-server.md`); it is not the only one.
 
-A future `fast` pool (2× NVMe mirror) will be the home for hot data —
-databases, VM root disks, service metadata. Until that pool exists,
-`tank` carries everything.
+The `fast` pool mirrors two 2 TB Kingston NVMe drives. NixOS imports it and
+mounts it at `/fast` with `nofail` so the headless host can boot without it.
+On reinstall, preserve both pools. Never recreate them to fix a missing mount.
+Before moving databases, VM disks or service metadata, create a dataset with
+its own snapshot policy and require the mount in the consuming service.
+Check `findmnt -M /fast` before writing to avoid filling the system disk.
 
 ## Pool-level properties are general-purpose
 
@@ -31,7 +34,7 @@ value for almost anything that isn't bulk sequential reads.
 1. Create the dataset with a workload-appropriate `recordsize`:
    - **Bulk blobs (object storage, backups, archives)**: leave default (128 KiB).
    - **Databases**: match the page size (Postgres 8K, MySQL 16K, SQLite 4K).
-     Better still: put databases on `fast` once it exists.
+     Better still: put databases on `fast` in a dedicated dataset.
    - **VM disk images**: 16 KiB–64 KiB depending on guest filesystem.
 2. Set `mountpoint=legacy` so NixOS owns the mount, not ZFS:
    ```
@@ -52,8 +55,7 @@ value for almost anything that isn't bulk sequential reads.
 
 - **Single vdev = single-disk random IOPS.** raidz2 stripes sequential
   reads but not random reads. Heavy random-read workloads (hot
-  Prometheus tsdb, busy Postgres) feel this. Move those to `fast` when
-  it exists, or accept the hit.
+  Prometheus tsdb, busy Postgres) feel this. Consider `fast` for these workloads.
 - **ZFS performance falls off above ~80% full.** All datasets slow
   together — not just the one that filled. Quotas keep one dataset from
   pushing the whole pool past the cliff.

@@ -1,6 +1,6 @@
 { config, lib, pkgs, ... }:
 
-# Declarative, import-only half of the bulk-storage `tank` pool.
+# Declarative, import-only configuration for the Z840 data pools.
 #
 # The pool is general-purpose; media is the first tenant, not the only one.
 # New workloads add a `fileSystems` entry below plus (if they need snapshots)
@@ -19,8 +19,9 @@
   boot.supportedFilesystems = [ "zfs" ];
   boot.zfs.forceImportRoot = false;
 
-  # Import the tank pool at boot.
-  boot.zfs.extraPools = [ "tank" ];
+  # Both pools already exist. Import only, including after a reinstall.
+  boot.zfs.extraPools = [ "tank" "fast" ];
+  systemd.services.zfs-import-fast.restartIfChanged = false;
 
   # Adding a dataset changes the import unit's Before= list. Restarting this
   # oneshot on switch would stop every mounted dataset that Requires it.
@@ -66,6 +67,7 @@
   # snapshots also cover in-progress torrents — both acceptable. `tank/nixarr`
   # holds the *arr SQLite state (pool-default 128K, snapshotted aggressively).
   fileSystems = {
+    "/fast" = { device = "fast"; fsType = "zfs"; options = [ "nofail" ]; };
     "/tank/media"           = { device = "tank/media";           fsType = "zfs"; };
     "/tank/nixarr"          = { device = "tank/nixarr";          fsType = "zfs"; };
     "/tank/jellyfin"        = { device = "tank/jellyfin";        fsType = "zfs"; };
@@ -131,7 +133,7 @@
 
   # Monthly scrubs catch silent bit-rot before it becomes data loss.
   # Default schedule (second Sunday of the month) is fine; empty `pools`
-  # means "all imported pools" which today is just `tank`.
+  # means "all imported pools" including `tank` and `fast`.
   services.zfs.autoScrub.enable = true;
 
   # Snapshot policy per `docs/media-server.md`:
