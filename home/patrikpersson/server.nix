@@ -252,6 +252,13 @@ in
   # hosts/z840/default.nix.
   programs.claude-code.settings.permissions.defaultMode = lib.mkForce "bypassPermissions";
 
+  # Keep the native 1M window available, but compact long sessions near 400k.
+  # With its reply reserve, CLI 2.1.358 crosses 41% around 402k (40% around 392k).
+  programs.claude-code.settings.env = {
+    CLAUDE_CODE_AUTO_COMPACT_WINDOW = "1000000";
+    CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = "41";
+  };
+
   # Long autonomous agent runs (e.g. the click-save film polish passes) are
   # launched by Claude as agy inside a rex session with approvals off. Sessions
   # that run in auto mode instead of bypass need these explicit rules, or the
