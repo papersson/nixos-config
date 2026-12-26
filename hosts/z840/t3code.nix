@@ -235,11 +235,14 @@ in
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
+      Restart = "on-failure";
+      RestartSec = 10;
+      TimeoutStartSec = 90;
     };
-    path = [ config.services.tailscale.package ];
+    path = [ config.services.tailscale.package pkgs.jq ];
     script = ''
-      for _ in $(seq 60); do
-        tailscale status --json >/dev/null 2>&1 && break
+      # The local API can return success while the backend is still in NoState.
+      until tailscale status --json | jq -e '.BackendState == "Running"' >/dev/null; do
         sleep 1
       done
       tailscale serve --bg --yes --https=8444 http://127.0.0.1:3773
