@@ -252,11 +252,10 @@ in
   # hosts/z840/default.nix.
   programs.claude-code.settings.permissions.defaultMode = lib.mkForce "bypassPermissions";
 
-  # Keep the native 1M window available, but compact long sessions near 400k.
-  # With its reply reserve, CLI 2.1.358 crosses 41% around 402k (40% around 392k).
+  # Keep the native 1M window. Allow for the reply reserve when targeting 600k.
   programs.claude-code.settings.env = {
     CLAUDE_CODE_AUTO_COMPACT_WINDOW = "1000000";
-    CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = "41";
+    CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = "61";
   };
 
   # Long autonomous agent runs (e.g. the click-save film polish passes) are

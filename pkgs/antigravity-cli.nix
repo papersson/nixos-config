@@ -42,7 +42,7 @@ stdenv.mkDerivation (finalAttrs: {
     # Apply the same checkpoint policy to terminal and T3 ACP sessions.
     makeWrapper $out/libexec/antigravity $out/bin/agy \
       --set AGY_CLI_DISABLE_AUTO_UPDATE true \
-      --set-default AGY_CLI_AUTO_COMPACT_OVERRIDE 400000
+      --set-default AGY_CLI_AUTO_COMPACT_OVERRIDE 600000
     runHook postInstall
   '';
 
