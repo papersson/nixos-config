@@ -129,6 +129,7 @@ in
     ./hardware-configuration.nix
     ../../modules/nixos/zfs-tank.nix
     ./resources.nix
+    ./ups.nix
     ./cache.nix
     ./ci.nix
     ./agent-check.nix

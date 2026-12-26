@@ -52,3 +52,8 @@ creation_rules:
       - age:
           - *user_persson
           - *host_z840
+  - path_regex: secrets/z840-nut\.yaml$
+    key_groups:
+      - age:
+          - *user_persson
+          - *host_z840
