@@ -68,6 +68,36 @@ in
     Install.WantedBy = [ "default.target" ];
   };
 
+  # One reader on z840 covers both T3 hosts. Give recognition time to finish
+  # before starting the next check, including when carbon has been offline.
+  systemd.user.services.transcripts-voice = {
+    Unit.Description = "Index sent T3 voice messages locally";
+    Service = {
+      Type = "oneshot";
+      WorkingDirectory = "%h/Code/transcripts";
+      ExecStart = "%h/Code/transcripts/voice sync";
+      Environment = [
+        "PATH=/etc/profiles/per-user/patrikpersson/bin:/run/current-system/sw/bin"
+        "PYTHONUNBUFFERED=1"
+      ];
+      UMask = "0077";
+      Nice = 10;
+      CPUWeight = 20;
+      IOWeight = 20;
+      AllowedCPUs = "2-19,22-39";
+      TimeoutStartSec = "2h";
+    };
+  };
+  systemd.user.timers.transcripts-voice = {
+    Unit.Description = "Check for T3 voice recordings five minutes after each pass";
+    Timer = {
+      OnStartupSec = "2min";
+      OnUnitInactiveSec = "5min";
+      AccuracySec = "10s";
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+
   # Pick up commits from every writer, including agents and the bump helpers.
   # An idle tick only reads local Git refs. A failed push retries on the next tick.
   systemd.user.services.nixos-config-push = {
