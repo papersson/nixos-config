@@ -162,6 +162,14 @@ in
       prefixLength = 24;
     }];
   };
+  # Mellanox port 2 to MikroTik SFP+ 1. Keep management and internet on eno1.
+  networking.interfaces.ens6d1 = {
+    useDHCP = false;
+    ipv4.addresses = [{
+      address = "192.168.88.2";
+      prefixLength = 24;
+    }];
+  };
   networking.defaultGateway = "192.168.1.1";
   # Cloudflare first, not the Telia router (192.168.1.1): Swedish ISPs
   # DNS-block torrent indexers at their resolver, and glibc stops at the first
