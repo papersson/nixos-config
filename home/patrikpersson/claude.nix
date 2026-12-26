@@ -47,6 +47,18 @@ let
     + lib.concatStringsSep "\n" (lib.tail (lib.splitString "\n" (builtins.readFile ./scripts/sync-plugin-skills.py)))
   );
 
+  bookmark = [
+    {
+      hooks = [
+        {
+          type = "command";
+          command = "${pkgs.python3}/bin/python3 -IB ${./scripts/goal-bookmark.py} hook claude";
+          timeout = 3;
+        }
+      ];
+    }
+  ];
+
   # Tells an agent in T3 Code when Patrik hasn't written in its thread for over
   # an hour, so its next reply makes sense without the earlier messages.
   # Test: python3 home/patrikpersson/test-patrik-away-note.py
@@ -221,9 +233,10 @@ in
             }
           ];
         }
-      ];
-      hooks.UserPromptSubmit = patrikAwayNote;
-      hooks.PostToolUse = patrikAwayNote;
+      ] ++ bookmark;
+      hooks.UserPromptSubmit = patrikAwayNote ++ bookmark;
+      hooks.PostToolUse = patrikAwayNote ++ bookmark;
+      hooks.Stop = bookmark;
       # Fullscreen TUI — preferred regardless of host.
       tui = "fullscreen";
     };
@@ -244,8 +257,15 @@ in
     ${lib.getExe syncPluginSkills} --quiet || true
   '';
 
+  # Codex rewrites its own configuration. Append without shifting trusted entries.
+  # Use a stable interpreter name so a Python rebuild doesn't change hook commands.
+  home.activation.goalHooks = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    run ${pkgs.python3}/bin/python3 -IB ${./scripts/install-goal-hooks.py} "$HOME/.agents/goal-python"
+  '';
+
   home.file = lib.mkMerge [
     {
+      ".agents/goal-python".source = "${pkgs.python3}/bin/python3";
       ".agents/goal-bookmark.py".source = ./scripts/goal-bookmark.py;
 
       # statusline script — must stay a real file (referenced by
