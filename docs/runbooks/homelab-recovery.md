@@ -6,7 +6,7 @@ Run `sudo homelab-health` on z840. Check `systemctl list-timers mac-offsite.time
 
 The source is the sealed export under `/tank/archive/preassembly-20261226-0750/mac`. This job protects that export only. Changes on the Mac after the export need a fresh capture. The offsite job checks the export's checksum manifests before staging it in an encrypted restic repository under `/tank/work/homelab-offsite/mac-v1`. No unattended prune or remote deletion runs. Allow at least 120 GiB free for a new staging copy. Preserve the staged repository when rebuilding the machine. If it is lost, recover it from Drive before restarting the timer.
 
-Drive folder `Homelab-mac-v1` holds the encrypted repository. The original shared rclone client and the dedicated client have separate file visibility. Use the same one that uploaded the folder. The older `Homelab-restic` folder contains an earlier sample. Treat the full copy as pending until the remote comparison and restore succeed. The file `/var/lib/homelab-drive/verified` records the snapshot ID of the last successful check. The timer checks for retries every two hours and skips verification for 23 hours after success.
+Drive folder `Homelab-mac-v1` holds the encrypted repository. Use the dedicated OAuth client for Homelab-mac-v1 and Homelab-probe. Only the original shared client sees the older test repository. The older `Homelab-restic` folder contains an earlier sample. Treat the full copy as pending until the remote comparison and restore succeed. The file `/var/lib/homelab-drive/verified` records the snapshot ID of the last successful check. The timer checks for retries every two hours and skips verification for 23 hours after success.
 
 ## Restore to a clean directory
 
