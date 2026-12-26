@@ -354,6 +354,9 @@ in
 
   systemd.tmpfiles.rules = [
     "d /etc/nixos 0755 patrikpersson users -"
+    # Keep expiring OBS footage out of archive snapshots. Only notes persist.
+    "d /tank/work/recordings 0700 patrikpersson users -"
+    "d /tank/archive/recording-reviews 0700 patrikpersson users -"
   ];
 
   # OpenSSH — key-only auth, no root login, no passwords.

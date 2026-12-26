@@ -98,6 +98,36 @@ in
     Install.WantedBy = [ "timers.target" ];
   };
 
+  # Poll from the server so a Mac or network outage only delays delivery.
+  systemd.user.services.recording-archive = {
+    Unit.Description = "Archive closed Shallow work recordings and expire 30-day footage";
+    Service = {
+      Type = "oneshot";
+      WorkingDirectory = "%h/Code/directing-intelligence/skills/recording/scripts";
+      ExecStart = "${pkgs.python3}/bin/python3 -Bu archive.py sync";
+      Environment = [
+        "PATH=${lib.makeBinPath [ pkgs.openssh pkgs.util-linux pkgs.ffmpeg ]}:/run/current-system/sw/bin"
+        "TMPDIR=/tank/work/tmp"
+        "CLAUDE_CODE_TMPDIR=/tank/work/tmp"
+      ];
+      UMask = "0077";
+      Nice = 10;
+      CPUWeight = 20;
+      IOWeight = 20;
+      AllowedCPUs = "2-19,22-39";
+      TimeoutStartSec = "6h";
+    };
+  };
+  systemd.user.timers.recording-archive = {
+    Unit.Description = "Check for finished OBS recordings three minutes after each pass";
+    Timer = {
+      OnStartupSec = "2min";
+      OnUnitInactiveSec = "3min";
+      AccuracySec = "10s";
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+
   # Pick up commits from every writer, including agents and the bump helpers.
   # An idle tick only reads local Git refs. A failed push retries on the next tick.
   systemd.user.services.nixos-config-push = {

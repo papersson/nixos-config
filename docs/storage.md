@@ -100,11 +100,19 @@ Datasets (`zfs list -r tank`):
   Claude, Codex and Gemini transcripts. The Claude and Gemini folders are bind
   mounts declared in `modules/nixos/zfs-tank.nix`. `~/.codex/sessions` and
   `~/.codex/archived_sessions` are symlinks.
+  The private `/tank/archive/recording-reviews` holds OBS transfer receipts,
+  screened findings and weekly reports. No raw screen or microphone data belongs there.
 - `tank/nix-build` — Nix build scratch (`nix.settings.build-dir`), so big
   builds don't fill the boot NVMe's `/tmp`. Created with
   `zfs create -o mountpoint=legacy -o sync=disabled tank/nix-build`
   (scratch, so losing in-flight writes on a crash is fine). Not snapshotted.
 - `tank/work` — development worktrees, private run scratch and temporary files.
+  The private `/tank/work/recordings` directory holds Shallow work recordings
+  for 30 days after verification. There is no snapshot or offsite copy of this
+  directory. The user timer `recording-archive.timer` pulls from carbon every
+  three minutes after the last pass. Use `journalctl --user -u recording-archive`
+  for transfer failures. See `~/Code/directing-intelligence/skills/recording`
+  for recovery, review and retention details.
   Created with `zfs create -o mountpoint=legacy tank/work`. Inherits lz4,
   128K records and normal sync. No snapshots. The root stays root-owned.
   `tank-work-dirs.service` requires the mount before preparing three 0700
