@@ -6,6 +6,7 @@
 - User: `patrikpersson`. Shell: `zsh`. Prompt: starship. Jumps: zoxide.
 - System config: flake at `~/nixos-config` (clone of `papersson/nixos-config`). User-writable for edits. Claude has full passwordless sudo on z840 and rebuilds it itself: `sudo -n nixos-rebuild switch --flake ~/nixos-config#z840`. Which irreversible operations still need the user's go-ahead: the repo's CLAUDE.md.
 - Networking: static IP `192.168.1.10/24` on `eno1`, hostname `z840`, hostId `8f3a1c2b`. Reachable from the t14 as `ssh server`.
+- **Homelab dispatch:** Before an authorized independent T3 delegation for portable work, run `labjob route`. Prefer the returned host via `t3_environment_links` and `target.environmentId` when linked and the correct project/revision is available. Keep GPU, large local data and host-specific work on the appropriate host. Do not start extra agents without authorization. For trusted, independent CPU checks from a clean Git checkout use `labjob submit -- COMMAND ...` (or `labjob submit --primary -- COMMAND ...` for Z840 only). The scheduler queues work when both hosts are busy. It sends a git archive of HEAD and runs at the repo root under the owner's account. No uncommitted changes, submodules, credentials or secret arguments. Use `labjob status ID` until finished, inspect `labjob log ID` and review `labjob patch ID` before applying changes. A route of queue means defer new portable work or use the job queue. Never rerun uncertain jobs blindly.
 
 ## When to check prior decisions
 

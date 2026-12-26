@@ -1,0 +1,7 @@
+[Unit]
+Description=Dispatch queued homelab jobs
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin
+ExecStart=%h/.local/bin/labjob tick
+TimeoutStartSec=10min
