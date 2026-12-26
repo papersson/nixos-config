@@ -43,6 +43,8 @@
 
 ## Visual & motion taste
 
+- **Consider Nano Banana across projects.** Try it where a gesture, setting or visual detail can make an idea click. Check the image at its final size against the source, including facts it implies. Draw exact data, labels and connections in code when precision matters. On z840, Nano Banana 2 is available via the metered Gemini API (`gemini-3.1-flash-image`, `op-agent run` with the `Gemini API` item). Respect the project's spending and data-sharing limits.
+
 Distilled from Emil Kowalski's craft rules and Patrik's reviews; applies to web UIs, diagrams, walkthroughs, and motion work:
 
 - **Subtract first, then add one point of view.** Before restyling, ask of every icon, border, badge, caption, divider, and container: *what breaks if this is gone?* Delete anything whose answer is "nothing", then run a second pass (deletions expose each other). Strip AI tells: unchosen indigo/purple, glows, floating orbs, gradient text or gradient cards, emoji icons, sparkle badges, pill-badge-itis, left-edge colored accent strips, ` · ` or `—` UI separators, gratuitous 3-card or bento grids, and the cream/serif-italic/"01 02 03" template. Put back one deliberate domain choice: real product/data, content-driven asymmetry, and one repeated signature motif.
