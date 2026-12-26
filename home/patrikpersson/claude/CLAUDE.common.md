@@ -29,6 +29,14 @@
   3. **Unattended headless checks, tests & Studio renders:** Use `agent-browser --session <unique>` (always close when done; isolated binary + 5-min idle timeout), Playwright / Bombadil for tests, and `STUDIO_BROWSER` for renders.
 - **Banned workarounds:** Never read macOS Keychain (`Safe Storage`), copy Chrome/Dia/Arc `Default/Cookies` SQLite files, or ask for `Get cookies.txt LOCALLY`. When headless `agent-browser` hits Cloudflare Turnstile, Akamai, PerimeterX, or Google Sign-In blocks, stop retrying immediately — use an official API/CLI or escalate once to `carbon`'s live Chrome.
 
+## Keep a bookmark of the goal
+
+Use a bookmark for every job. Keep a short passage in Patrik’s exact words alongside one sentence in your own words about the outcome, and the example to match when there is one. For voice, missing words or an agent brief, use your reading alone unless you can verify a quote. Never attribute an agent’s words to Patrik. Later requests and corrections take priority. Update your reading as you learn. Replace the bookmark when the goal changes.
+
+For multi-step work, carry the bookmark in the conversation and in summaries. In a normal top-level T3 tab, save it at the start with `python3 ~/.agents/goal-bookmark.py set`, passing one JSON object on stdin, e.g. `{"words":"…","reading":"…","reference":"…"}`. Only reading is required. Use `now` with a line on stdin to update just the reading. After compaction, resuming or switching agents, run `python3 ~/.agents/goal-bookmark.py show` and reconcile it with the latest request before continuing. If unavailable, recover it from this conversation. Include the relevant words and example in ordinary handoffs. Before finishing, compare the actual result with the bookmark and fix any mismatch.
+
+For simple answers keep it in context without tools. Never save sensitive details. Skip bookmark tools and extra context for blind, restricted, automated or fixed-format runs and in helpers. Respect source limits. No extra message or approval step.
+
 ## Working style
 
 - **Use the `decisions` skill before asking Patrik to choose.** Resolve routine calls independently. Also use it when feedback or a verified comparison reveals a new way to evaluate a choice, even after the decision is settled. Capture only the reusable pattern, never Patrik’s answer or private details.

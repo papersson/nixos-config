@@ -246,6 +246,8 @@ in
 
   home.file = lib.mkMerge [
     {
+      ".agents/goal-bookmark.py".source = ./scripts/goal-bookmark.py;
+
       # statusline script — must stay a real file (referenced by
       # settings.statusLine.command above); the module has no option for it.
       ".claude/statusline.sh" = {
