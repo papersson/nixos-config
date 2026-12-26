@@ -2,6 +2,8 @@
 
 ## Environment
 
+Patrik uses three machines. `z840` is the always-on NixOS server for large data, background services and the transcript index. `carbon` is the Mac for macOS work and the signed-in browser. `t14` is the ThinkPad running NixOS and GNOME, with its own local files, T3 environment and spare CPU capacity on AC. For machine-specific work check the relevant host. For T3 work check `t3_environment_links` before assuming a host is linked. A missing link says nothing about whether a machine exists.
+
 - HP Z840 workstation, NixOS 25.11, kernel `pkgs.linuxPackages_latest`. Headless — no desktop session, accessed via SSH.
 - User: `patrikpersson`. Shell: `zsh`. Prompt: starship. Jumps: zoxide.
 - System config: flake at `~/nixos-config` (clone of `papersson/nixos-config`). User-writable for edits. Claude has full passwordless sudo on z840 and rebuilds it itself: `sudo -n nixos-rebuild switch --flake ~/nixos-config#z840`. Which irreversible operations still need the user's go-ahead: the repo's CLAUDE.md.
