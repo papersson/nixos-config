@@ -279,6 +279,36 @@ with tempfile.TemporaryDirectory() as work:
     run("--at", "1", ok=False)
     run("--thread", "", "guide", ok=False)
     run("--cwd", work, "guide", ok=False)
+    # The speech index contributes links only through an eligible original.
+    voice = home / ".local/share/transcripts/voice"
+    voice.mkdir(mode=0o700, parents=True)
+    (home / ".t3/userdata").mkdir(parents=True)
+    (home / ".t3/userdata/environment-id").write_text("env")
+    db.execute("ALTER TABLE sessions ADD COLUMN session_id TEXT")
+    db.execute("UPDATE sessions SET session_id='native' WHERE id IN (1,7)")
+    audio = "example-01234567-1234-1234-1234-0123456789ab-wav"
+    message(100, 1, "Recording " + audio)
+    message(101, 1, "Recording " + audio, session=7)
+    message(102, 1, "Recording " + audio, host_id=99)
+    db.commit()
+    item = dict(folder=str(project), state="ready", author="user", native=["native"],
+                attachment=audio, thread="tab", message="mid", digest="digest", clip=1,
+                text="violet anchor", hydrogen="ready", second_text="violet antler")
+    def index(**changes):
+        (voice / "z840.json").write_text(json.dumps(dict(env="env", rows=[item | changes])))
+    index()
+    for word in ("anchor", "antler"):
+        spoken, = run(word)
+        assert spoken["ref"].startswith("00000001:")
+        assert spoken["voice_matches"] == [dict(link="t3-thread://v2/env/tab", message="mid", clip=1)]
+        assert "violet" not in str(spoken)
+    assert not run("anchor", "antler")
+    assert not run("--replies", "anchor")
+    assert not run("--thread", "00000007", "anchor")
+    for changes in (dict(native=["wrong"]), dict(attachment="x"*40), dict(state="withheld"),
+                    dict(folder=str(home)), dict(author="agent")):
+        index(**changes)
+        assert not run("anchor")
     db.execute("UPDATE projection_state SET generation=11")
     db.commit()
     run("guide", ok=False)

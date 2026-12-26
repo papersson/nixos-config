@@ -1,6 +1,8 @@
 """Read bounded text from the local Atuin 18.29 projection. No cache or network."""
 
 import argparse
+import hashlib
+import os
 from compression import zstd
 from datetime import datetime
 import json
@@ -256,6 +258,56 @@ def terms(words):
             yield f'("{word}" OR "{alt}")'
 
 
+def voice_matches(db, p, approved):
+    """Offer links only for recordings already referenced in a readable, permitted T3 turn."""
+    if any(k in os.environ for k in ("FIND_BEFORE", "FIND_HIDE", "ARENA_LOG",
+                                      "FIND_STORE", "FIND_ARCHIVE", "FIND_T3")):
+        return
+    root = Path.home() / ".local/share/transcripts/voice"
+    path = root / "z840.json"
+    if not path.is_file() or root.is_symlink() or root.stat().st_mode & 0o077:
+        return
+    data = json.loads(path.read_text())
+    if data.get("error") or data["env"] != (Path.home() / ".t3/userdata/environment-id").read_text().strip():
+        return
+    # Match the full attachment in an eligible original. A title, similar date,
+    # native session alone or a copy in a different project cannot establish scope.
+    eligible = None
+    for clip in reversed(data["rows"]):
+        if (clip["folder"] != p["cwd"] or clip["state"] != "ready" or clip["author"] != "user"
+                or not clip.get("native") or not re.fullmatch(r"[a-zA-Z0-9_-]{32,512}", clip["attachment"])):
+            continue
+        if eligible is None:
+            eligible = dict(db.execute(SCOPE, p)) | approved
+        if not eligible:
+            return
+        attachment = clip["attachment"]
+        query = '"' + " ".join(re.findall("[A-Za-z0-9]+", attachment)) + '"'
+        for row in db.execute("""SELECT m.seq,m.timestamp,m.session,m.role,s.session_id,
+                lower(hex(s.atuin_id)) AS thread
+            FROM messages m JOIN sessions s ON s.id=m.session
+            WHERE m.seq IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH :attachment)
+              AND m.role=:user AND m.blocks=1
+              AND ((s.host_id=:host AND m.host=:local) OR (s.host_id=:t3_host AND m.host=:t3))
+              AND (m.cwd IS NULL OR m.cwd=:directory) AND s.cwd=:cwd""", p | {"attachment": query}):
+            if row["session"] not in eligible or row["session_id"] not in clip["native"]:
+                continue
+            original = read(db, p, row["seq"], row["thread"], 65536)
+            if not original or attachment not in original["text"]:
+                continue
+            ident = [data["env"], clip["thread"], clip["message"], attachment, clip["digest"]]
+            edit = root / ("correction-" + hashlib.sha256(json.dumps(ident).encode()).hexdigest() + ".json")
+            variants = [clip["text"]]
+            if clip.get("hydrogen") == "ready":
+                variants.append(clip["second_text"])
+            if edit.exists():
+                variants = [json.loads(edit.read_text())["text"]]
+            if any(has(text, p["terms"]) for text in variants):
+                yield row, dict(link=f"t3-thread://v2/{data['env']}/{clip['thread']}",
+                                message=clip["message"], clip=clip["clip"])
+            break
+
+
 def lookup(db, p, args):
     def interned(value):
         row = db.execute("SELECT id FROM interned WHERE value=?", (value,)).fetchone()
@@ -293,7 +345,16 @@ def lookup(db, p, args):
     # leave it out") matches none. Merge on the actual reply time, counting
     # each user turn only once. Never infer agreement from adjacency.
     matches = db.execute(SEARCH, p).fetchall()
-    recovered = t3_matches(db, p, t3_scope(db, p))
+    approved = t3_scope(db, p)
+    recovered = t3_matches(db, p, approved)
+    spoken = {}
+    if not args.replies:
+        present = {r["seq"] for r in matches + recovered}
+        for row, link in voice_matches(db, p, approved):
+            spoken.setdefault(row["seq"], []).append(link)
+            if row["seq"] not in present:
+                recovered.append(row)
+                present.add(row["seq"])
     if recovered:
         matches = sorted([*matches, *recovered], key=lambda r: (r["timestamp"], r["seq"]), reverse=True)
         matches = [r for role in (p["user"], p["assistant"])
@@ -307,6 +368,8 @@ def lookup(db, p, args):
             user = read(db, p, r["seq"], r["thread"])
             if not user:
                 continue
+            if r["seq"] in spoken:
+                user["voice_matches"] = spoken[r["seq"]]
             if not hits:
                 newest = r
                 if args.context:
