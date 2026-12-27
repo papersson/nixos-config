@@ -382,11 +382,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798318553,
-        "narHash": "sha256-C8gE/1lPrbpW8f+fjUH42MJJ5pa5avlgdyTB4Y0BaoQ=",
+        "lastModified": 1798320679,
+        "narHash": "sha256-ppkXfyX9NqMzyUIpDBIeblfXQzZwt0iIn/aa4ikcao8=",
         "owner": "papersson",
         "repo": "papershop",
-        "rev": "59ea746856973fd203b14d9b2018ffe73fd1c419",
+        "rev": "d5f6d52617f822d03fffefb33f4ed4549fdd76d7",
         "type": "github"
       },
       "original": {
