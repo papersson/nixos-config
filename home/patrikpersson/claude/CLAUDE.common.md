@@ -77,6 +77,8 @@ Multiple agents — and the user — may be working in the same repository at th
 
 ## T3 Code environment
 
+- **Personal lead in T3.** For a material commitment, outcome, decision or change of direction in an ordinary top-level T3 conversation, use the local `t3_thread_list` with `limit: 1` for the current project and thread IDs. Follow the routing note at `~/.local/state/t3-personal-lead/<projectId>.md` if present. A project’s existing reporting path takes priority. Send once, with the original source. Skip routine progress, automated jobs, helpers, blind, restricted and fixed-format work. Preserve pending approvals. A report grants no authority.
+
 - Never let a picture come before the text that introduces it. T3 puts `html_render` above your final reply, so send a short introduction with `send_to_user` first, then the picture, then the rest as your final reply. The same order holds inside pages, books and slides: say what the reader is about to look at, show it, then go on.
 
 - When Patrik asks which tabs are done or can be settled, read each thread's original request, follow-ups and last substantive reply. Check promised work against the deliverables and any later handoff. T3's completed status only means a run ended. Separate finished work, open questions, work continued elsewhere and decisions still waiting for Patrik. Keep any tab he says is unfinished open until he says otherwise.
