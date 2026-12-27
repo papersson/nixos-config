@@ -34,6 +34,7 @@ let
   tailnetSites = {
     "manual.papersson.com" = "/tank/manual/site";
     "library.papersson.com" = "/tank/library/site";
+    "products.papersson.com" = "/tank/products/site";
   };
 in
 {

@@ -79,6 +79,7 @@
     "/tank/studio"          = { device = "tank/studio";          fsType = "zfs"; };
     "/tank/manual"          = { device = "tank/manual";          fsType = "zfs"; };
     "/tank/library"         = { device = "tank/library";         fsType = "zfs"; };
+    "/tank/products"        = { device = "tank/products";        fsType = "zfs"; };
   }
   # Agent transcripts live on the snapshotted archive and appear at the paths the
   # CLIs use. Mounts, because sandboxes mount their own folder over
@@ -129,6 +130,9 @@
     "d /tank/manual 0755 patrikpersson users -"
     # Digital books served at library.papersson.com; Caddy reads them.
     "d /tank/library 0755 patrikpersson users -"
+    # Private product demos. Published files inherit the Caddy group.
+    "d /tank/products 2750 patrikpersson caddy -"
+    "d /tank/products/site 2750 patrikpersson caddy -"
   ];
 
   # Monthly scrubs catch silent bit-rot before it becomes data loss.
@@ -148,6 +152,7 @@
   # - tank/studio: not snapshotted (regenerable film builds and render scratch).
   # - tank/manual: finished guides and their sources, kept like the archive.
   # - tank/library: finished digital books, kept like the archive.
+  # - tank/products: finished demos, kept like the archive.
   # - tank/archive: the laptop copy is deleted once an archive is verified, so
   #   snapshots are the only undo for a bad delete or overwrite here. Hourly
   #   for a fresh archive, months of tail; cheap because archives rarely change.
@@ -182,6 +187,7 @@
       "tank/archive".useTemplate = [ "archive" ];
       "tank/manual".useTemplate = [ "archive" ];
       "tank/library".useTemplate = [ "archive" ];
+      "tank/products".useTemplate = [ "archive" ];
     };
   };
 }
