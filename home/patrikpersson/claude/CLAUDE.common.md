@@ -51,7 +51,8 @@ For simple answers keep it in context without tools. Never save sensitive detail
 
 ## Visual & motion taste
 
-- **Use Nano Banana by default for illustrations across projects.** Look for moments a picture can explain or bring to life. For a series, reuse approved images as references so people and objects stay recognisable. Check each drawing at its final size against the source, including facts it implies. Keep precise data, labels and connections in code. On z840 use the metered Gemini API (`gemini-3.1-flash-image`, `op-agent run` with the `Gemini API` item) within the project's spending and data-sharing limits.
+- **Use the Antigravity subscription for Nano Banana illustrations by default.** Request the latest Nano Banana 3 through Antigravity’s built-in Image Generator using included quota. Keep AI credit overages off for the job. Do not fall back to a metered API key or extra credits without explicit approval. Respect project sharing limits. Check the image tool’s own model and version metadata when available. The agent model alone cannot identify the image model. If the version is hidden, say it is unverified. If an exact version is required, resolve that before generating a batch.
+- Look for moments a picture can explain or bring to life. For a series, reuse approved images as references so people and objects stay recognisable. Check each drawing at its final size against the source, including facts it implies. Keep precise data, labels and connections in code.
 
 Distilled from Emil Kowalski's craft rules and Patrik's reviews; applies to web UIs, diagrams, walkthroughs, and motion work:
 
