@@ -107,6 +107,11 @@ in
           listenAddresses = tailnetListen;
           useACMEHost = "papersson.com";
           extraConfig = if host == "craftwell.papersson.com" then ''
+            handle /guide/* {
+              reverse_proxy unix//run/craftwell-guide.sock {
+                header_up X-Craftwell-Client {remote_host}
+              }
+            }
             handle /voice/* {
               reverse_proxy 127.0.0.1:8098
             }
