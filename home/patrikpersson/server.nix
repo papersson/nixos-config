@@ -68,6 +68,74 @@ in
     Install.WantedBy = [ "default.target" ];
   };
 
+  # Continuously archive T3 speaker identity (`createdBy`), thread lineage, and
+  # interactive decision requests from a read-only SQLite backup so deleting or
+  # trimming a T3 tab never erases who spoke.
+  systemd.user.services.transcripts-speaker-capture = {
+    Unit.Description = "Archive T3 speaker identity and decision-request metadata read-only";
+    Service = {
+      Type = "oneshot";
+      WorkingDirectory = "%h/Code/transcripts/retrieval/find";
+      ExecStart = "/etc/profiles/per-user/patrikpersson/bin/t3-speaker-capture sync";
+      Environment = [
+        "PATH=/etc/profiles/per-user/patrikpersson/bin:/run/current-system/sw/bin"
+        "TMPDIR=/tank/work/tmp"
+        "PYTHONUNBUFFERED=1"
+      ];
+      UMask = "0077";
+      Nice = 10;
+      CPUWeight = 20;
+      IOWeight = 20;
+      AllowedCPUs = "2-19,22-39";
+      TimeoutStartSec = "15m";
+    };
+  };
+  systemd.user.timers.transcripts-speaker-capture = {
+    Unit.Description = "Refresh durable T3 speaker archive every five minutes";
+    Timer = {
+      OnStartupSec = "90s";
+      OnUnitInactiveSec = "5min";
+      AccuracySec = "10s";
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+
+  # Keep the rebuildable cross-project transcript search index fresh on /tank.
+  systemd.user.services.transcripts-find-sync = {
+    Unit = {
+      Description = "Incrementally sync the tfind transcript search store";
+      After = [ "atuin-t3-push.service" "transcripts-speaker-capture.service" ];
+    };
+    Service = {
+      Type = "oneshot";
+      WorkingDirectory = "%h/Code/transcripts/retrieval/find";
+      ExecStart = "/etc/profiles/per-user/patrikpersson/bin/tfind sync";
+      Environment = [
+        "PATH=/etc/profiles/per-user/patrikpersson/bin:/run/current-system/sw/bin"
+        "TMPDIR=/tank/work/tmp"
+        "OPENBLAS_NUM_THREADS=1"
+        "MKL_NUM_THREADS=1"
+        "OMP_NUM_THREADS=4"
+        "PYTHONUNBUFFERED=1"
+      ];
+      UMask = "0077";
+      Nice = 10;
+      CPUWeight = 20;
+      IOWeight = 20;
+      AllowedCPUs = "2-19,22-39";
+      TimeoutStartSec = "30m";
+    };
+  };
+  systemd.user.timers.transcripts-find-sync = {
+    Unit.Description = "Sync the tfind search index five minutes after each pass";
+    Timer = {
+      OnStartupSec = "3min";
+      OnUnitInactiveSec = "5min";
+      AccuracySec = "10s";
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+
   # One reader on z840 covers all three T3 hosts. Give recognition time to finish
   # before starting the next check, including when carbon has been offline.
   systemd.user.services.transcripts-voice = {
@@ -618,6 +686,28 @@ in
       text = "#!${python314}/bin/python3.14 -I\n" + builtins.readFile ./atuin-recall/recall.py;
       checkPhase = ''
         ${python314}/bin/python3.14 -I ${./atuin-recall/test.py} "$target"
+      '';
+    })
+    (pkgs.writeShellApplication {
+      name = "tfind";
+      runtimeInputs = [
+        (pkgs.unstable.python314.withPackages (ps: [ ps.numpy ps.snowballstemmer ]))
+        pkgs.ripgrep
+      ];
+      text = ''
+        export TMPDIR="''${TMPDIR:-/tank/work/tmp}"
+        export FIND_STORE="''${FIND_STORE:-/tank/work/scratch/transcripts/find-store}"
+        export FIND_SPEAKERS="''${FIND_SPEAKERS:-$HOME/.local/share/transcripts/t3-speakers.sqlite}"
+        export FIND_USAGE_LOG="''${FIND_USAGE_LOG:-$HOME/.local/share/transcripts/tfind-usage.jsonl}"
+        exec python3.14 -IB /home/patrikpersson/Code/transcripts/retrieval/find/cli.py "$@"
+      '';
+    })
+    (pkgs.writeShellApplication {
+      name = "t3-speaker-capture";
+      runtimeInputs = [ pkgs.python314 ];
+      text = ''
+        export TMPDIR="''${TMPDIR:-/tank/work/tmp}"
+        exec python3.14 -IB /home/patrikpersson/Code/transcripts/retrieval/find/speaker_capture.py "$@"
       '';
     })
     ripgrep

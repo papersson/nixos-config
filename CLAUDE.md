@@ -56,6 +56,8 @@ Flake configuring two hosts for a single user (`patrikpersson`): the `t14` Think
 - `docs/drafts/` — open architectural questions (dotfiles-vs-Nix integration)
 - `docs/runbooks/` — rare high-stakes procedures (bare-metal reinstall) + `concepts.md` primer on disko/facter/nixos-anywhere
 - `docs/ci.md` — z840 as build farm: nixbot, harmonia, the GitHub App, how to add a repo
+- `docs/homelab.md` — z840 homelab principles, hardware inventory, un-deployed gear, and future VLAN/identity architecture
+- `docs/visual-taste.md` — full Emil Kowalski & Patrik visual/motion craft standards
 - `docs/media-server.md` — z840 media-server spec (per-phase status, decisions, runbook pointers)
 - `docs/storage.md` — z840 pool layout, dataset conventions, gotchas for adding non-media workloads to `tank`. Use `/tank/work` for z840 worktrees, temporary files and large job outputs. The shared agent rules live in `home/patrikpersson/claude/CLAUDE.z840.md`.
 - Auto-memory: `~/.claude/projects/<cwd-encoded>/memory/` — rolling project state across sessions, keyed by the cwd Claude Code was invoked from
