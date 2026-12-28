@@ -67,3 +67,8 @@ creation_rules:
       - age:
           - *user_persson
           - *host_z840
+  - path_regex: secrets/z840-craftwell\.yaml$
+    key_groups:
+      - age:
+          - *user_persson
+          - *host_z840

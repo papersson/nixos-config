@@ -140,6 +140,7 @@ in
     ./cutroom.nix
     ./home-assistant.nix
     ./tailnet-proxy.nix
+    ./craftwell.nix
     ./1password.nix
   ];
 

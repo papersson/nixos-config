@@ -95,16 +95,29 @@ in
           reverse_proxy ${upstream}
         '';
       }) tailnetHosts
-      // lib.mapAttrs (_host: root: {
-        listenAddresses = tailnetListen;
-        useACMEHost = "papersson.com";
-        extraConfig = ''
-          root * ${root}
-          encode zstd gzip
-          header Cache-Control "no-cache"
-          file_server
-        '';
-      }) tailnetSites;
+      // lib.mapAttrs (host: root:
+        let
+          staticSite = ''
+            root * ${root}
+            encode zstd gzip
+            header Cache-Control "no-cache"
+            file_server
+          '';
+        in {
+          listenAddresses = tailnetListen;
+          useACMEHost = "papersson.com";
+          extraConfig = if host == "craftwell.papersson.com" then ''
+            handle /voice/* {
+              reverse_proxy 127.0.0.1:8098
+            }
+            handle {
+              header X-Frame-Options "DENY"
+              header Referrer-Policy "no-referrer"
+              header Permissions-Policy "microphone=(self), camera=(self), geolocation=()"
+              ${staticSite}
+            }
+          '' else staticSite;
+        }) tailnetSites;
   };
 
   # Ensure tailscaled is up (with its Tailscale IP assigned) and tailscale
