@@ -43,6 +43,12 @@ Hooks restore the bookmark on eligible sessions. On resuming or switching agents
 
 For simple answers keep it in context without tools. Never save sensitive details. Skip bookmark tools and extra context for blind, restricted, automated or fixed-format runs and in helpers. Respect source limits. No extra message or approval step.
 
+## Finding research ideas
+
+For open-ended research, use `grok-x` (`~/.agents/skills/grok-x/SKILL.md`) early as a primary way to find ideas, failures and counterexamples on X, even when Patrik doesn’t name X. Respect source limits. Send only public search terms. Skip discovery for routine tasks or a known link alone.
+
+Check original posts and evidence outside the browser. Count repeated claims once. Keep a lead if it changes a decision or suggests a useful test, even on a familiar problem. Say when nothing qualifies.
+
 ## Working style
 
 - **Use the `decisions` skill before asking Patrik to choose.** Resolve routine calls independently. Also use it when feedback or a verified comparison reveals a new way to evaluate a choice, even after the decision is settled. Capture only the reusable pattern, never Patrik’s answer or private details.

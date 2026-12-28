@@ -1,15 +1,30 @@
 ---
 name: grok-x
 description: >-
-  Search public X (Twitter) posts with Grok, then fetch and check the original
-  posts, threads and sources directly. Use for requests to search X, find tweets
-  or use Grok for social research. For an existing post URL, skip discovery
-  unless the user also wants related posts.
+  Use Grok early for open-ended research where public X (Twitter) discussions
+  could reveal new approaches, first-hand failures or counterexamples, even
+  without an explicit request to search X. Also use for Grok or tweet lookups.
+  Check original posts and sources directly. Skip discovery for a known URL
+  alone or when the task excludes outside sources.
 ---
 
 # Search X with Grok
 
-Use Grok for discovery. Do the reading and verification outside the browser.
+Grok is a primary discovery tool for open questions. Verify leads outside
+the browser. Respect the user’s source limits and keep private work local.
+
+## What would change the next step?
+
+Start with the decision or uncertainty. What do we already know? Look for
+a concrete attempt, a failure, a surprising comparison or a reply that
+challenges it. A new solution to a familiar problem counts. Ask for the
+originals and for evidence against the favoured idea. Avoid feeding Grok the
+expected answer when testing what it can discover.
+
+Use this route within a user’s research request. Coordinate one lookup
+across a team and share the public leads. Skip discovery for routine work
+and known links unless related posts are wanted. For a fact settled by an
+authoritative source, go directly there. Never widen a restricted task.
 
 ## Find the posts
 
@@ -60,10 +75,11 @@ Use Grok for discovery. Do the reading and verification outside the browser.
 
 ### Example query
 
-> Search public X posts from the past month for two first-hand reports where
-> an early benchmark favoured the wrong AI agent. What changed the ranking?
-> Give the original x.com/author/status/ID links, dates and any paper or code.
-> Skip reposts. Return fewer if needed. Use X search only, no connected apps.
+> Search public X, including replies, for first-hand comparisons where an
+> early benchmark favoured the wrong AI agent. What reversed the ranking?
+> Look for a case where the early lead held up too. Give original
+> x.com/author/status/ID links, dates and any paper or code. Skip reposts.
+> Return fewer if evidence is thin. Use X search only, no connected apps.
 
 ### Discovery handoff
 
@@ -112,11 +128,22 @@ report, paper or code directly. Search by author and title when needed.
 Leave the browser out of follow-up reading. Respect access limits. Mark
 any claim you cannot substantiate as unverified.
 
-Count one underlying experiment once across a thread, summaries and reposts.
-Keep independent replications separate. Check the original comparison and
-denominator. A number for a whole study can refer to a different experiment
-from the one in the post.
+## Which leads deserve attention?
 
-Lead with the finding, link the original post and primary evidence, and
-separate the author’s result from your inference. For research ideas, give
-one concrete test and what result would change the decision.
+- Trace each claim to the earliest first-hand account, paper, code or data.
+  Check authorship, date and context. Count a study once across summaries,
+  threads and reposts. Keep independent replications and objections separate.
+  Likes, reposts and Grok’s ranking tell you little about reliability.
+- Check the comparison, denominator and cost. Look for an alternative
+  explanation or a failed replication. If three agents finished faster on
+  different tasks and used more combined time, that suggests testing waiting
+  time. It does not establish that three agents do the same work more cheaply.
+- For discovery, keep what changes a decision, rules out a tempting move or
+  suggests a specific test worth its cost. A lone observation can motivate a
+  test. Label it as such. Drop unsupported hype and repeats. If nothing
+  qualifies, say so without padding the answer.
+
+Link the original post and primary evidence. Distinguish what the author
+observed from your inference. Give the strongest objection and the smallest
+check that could change the decision. For a direct lookup, answer the question
+even when the post adds nothing new.
