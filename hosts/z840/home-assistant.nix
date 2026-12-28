@@ -23,25 +23,13 @@ let
 
   haNotify = pkgs.writeShellApplication {
     name = "ha-notify";
-    runtimeInputs = [ pkgs.curl pkgs.jq ];
+    runtimeInputs = [ pkgs.python3 ];
     text = ''
-      if [ "$#" -lt 1 ]; then
-        echo "usage: ha-notify <message> | ha-notify <title> <message>" >&2
-        exit 2
-      fi
-      if [ "$#" -eq 1 ]; then
-        title="z840"
-        message="$1"
-      else
-        title="$1"
-        shift
-        message="$*"
-      fi
-      payload=$(jq -n --arg t "$title" --arg m "$message" '{title: $t, message: $m}')
-      curl -sf --max-time 10 -X POST \
-        -H "Content-Type: application/json" \
-        -d "$payload" \
-        http://127.0.0.1:8123/api/webhook/z840_notify >/dev/null
+      export TZDIR="''${TZDIR:-${pkgs.tzdata}/share/zoneinfo}"
+      exec ${pkgs.python3}/bin/python3 -IB ${./ha-notify.py} "$@"
+    '';
+    checkPhase = ''
+      HA_NOTIFY_SCRIPT=${./ha-notify.py} TZDIR="${pkgs.tzdata}/share/zoneinfo" ${pkgs.python3}/bin/python3 -IB ${./test-ha-notify.py}
     '';
   };
 

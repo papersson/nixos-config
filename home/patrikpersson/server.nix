@@ -301,6 +301,24 @@ in
     Install.WantedBy = [ "timers.target" ];
   };
 
+  # Flush any non-urgent ha-notify alerts queued during 22:30-07:30 quiet hours.
+  systemd.user.services.ha-notify-flush = {
+    Unit.Description = "Deliver morning digest of quiet-hours ha-notify alerts";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "/run/current-system/sw/bin/ha-notify --flush";
+    };
+  };
+  systemd.user.timers.ha-notify-flush = {
+    Unit.Description = "Flush ha-notify quiet-hours queue at 07:30";
+    Timer = {
+      OnCalendar = "*-*-* 07:30";
+      AccuracySec = "30s";
+      Persistent = true;
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+
   # Lets the Rex module add its ssh guard to ~/.ssh/config, so ssh from a
   # Rex pane sends TERM=xterm-256color to hosts that lack xterm-rex.
   programs.ssh = {
@@ -316,8 +334,8 @@ in
 
   # z840 sessions start in bypass-permissions mode (no tool prompts).
   # Overrides the shared "acceptEdits" default in claude.nix; t14 keeps that.
-  # Root-level damage is still bounded by the scoped sudo rules in
-  # hosts/z840/default.nix.
+  # hosts/z840/default.nix grants blanket NOPASSWD: ALL per owner choice;
+  # catastrophic one-command accidents are blocked by hardline-guard.py (PreToolUse).
   programs.claude-code.settings.permissions.defaultMode = lib.mkForce "bypassPermissions";
 
   # Keep the native 1M window. Allow for the reply reserve when targeting 600k.

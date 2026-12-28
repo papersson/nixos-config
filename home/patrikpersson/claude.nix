@@ -59,6 +59,73 @@ let
     }
   ];
 
+  hardlineGuard = [
+    {
+      hooks = [
+        {
+          type = "command";
+          command = "${pkgs.python3}/bin/python3 -IB ${./scripts/hardline-guard.py} hook claude";
+          timeout = 3;
+        }
+      ];
+    }
+  ];
+
+  skillTelemetry = [
+    {
+      hooks = [
+        {
+          type = "command";
+          command = "${pkgs.python3}/bin/python3 -IB ${./scripts/skill-telemetry.py} hook claude";
+          timeout = 3;
+        }
+      ];
+    }
+  ];
+
+  mkPyTool = name: script: extraCheck: pkgs.writeTextFile {
+    inherit name;
+    destination = "/bin/${name}";
+    executable = true;
+    text = "#!${pkgs.python3}/bin/python3 -IB\n" + builtins.readFile script;
+    checkPhase = extraCheck;
+  };
+
+  skillAuditPkg = mkPyTool "skill-audit" ./scripts/skill-audit.py ''
+    TEST_SCRIPTS_DIR=${./scripts} ${pkgs.python3}/bin/python3 -IB ${./test-skill-audit.py}
+    ${pkgs.python3}/bin/python3 -IB "$target" --mode check ${./claude/skills}
+  '';
+
+  papercutsPkg = mkPyTool "papercuts" ./scripts/papercuts.py ''
+    TEST_SCRIPTS_DIR=${./scripts} ${pkgs.python3}/bin/python3 -IB ${./test-learning-autonomy-tools.py}
+  '';
+
+  workspaceAgendaPkg = mkPyTool "workspace-agenda" ./scripts/workspace-agenda.py "";
+
+  pregateRunPkg = mkPyTool "pregate-run" ./scripts/pregate-run.py "";
+
+  decisionClaimsPkg = mkPyTool "decision-claims" ./scripts/decision-claims.py ''
+    TEST_SCRIPTS_DIR=${./scripts} ${pkgs.python3}/bin/python3 -IB ${./test-decision-claims.py}
+  '';
+
+  skillTelemetryPkg = mkPyTool "skill-telemetry" ./scripts/skill-telemetry.py ''
+    TEST_SCRIPTS_DIR=${./scripts} ${pkgs.python3}/bin/python3 -IB ${./test-hardline-guard.py}
+  '';
+
+  agentToolsPkg = pkgs.python3Packages.buildPythonApplication {
+    pname = "agent-utility-tools";
+    version = "0.1.0";
+    pyproject = true;
+    src = ./scripts/agent-tools;
+    build-system = [ pkgs.python3Packages.setuptools ];
+    nativeCheckInputs = [ pkgs.git ];
+    checkPhase = ''
+      runHook preCheck
+      ${pkgs.python3}/bin/python3 -IB -m unittest discover -s . -p 'test_*.py'
+      runHook postCheck
+    '';
+  };
+
   # Tells an agent in T3 Code when Patrik hasn't written in its thread for over
   # an hour, so its next reply makes sense without the earlier messages.
   # Test: python3 home/patrikpersson/test-patrik-away-note.py
@@ -234,8 +301,9 @@ in
           ];
         }
       ] ++ bookmark;
+      hooks.PreToolUse = hardlineGuard;
       hooks.UserPromptSubmit = patrikAwayNote ++ bookmark;
-      hooks.PostToolUse = patrikAwayNote ++ bookmark;
+      hooks.PostToolUse = patrikAwayNote ++ bookmark ++ skillTelemetry;
       hooks.Stop = bookmark;
       # Fullscreen TUI — preferred regardless of host.
       tui = "fullscreen";
@@ -250,6 +318,13 @@ in
   home.packages = [
     inputs.papershop.packages.${pkgs.system}.worklog
     syncPluginSkills
+    skillAuditPkg
+    papercutsPkg
+    workspaceAgendaPkg
+    pregateRunPkg
+    decisionClaimsPkg
+    skillTelemetryPkg
+    agentToolsPkg
   ];
 
   # Reconcile any runtime Claude plugin skills on every rebuild/nightly-bump.
@@ -263,10 +338,16 @@ in
     run ${pkgs.python3}/bin/python3 -IB ${./scripts/install-goal-hooks.py} "$HOME/.agents/goal-python"
   '';
 
+  home.activation.agentGuards = lib.hm.dag.entryAfter [ "goalHooks" ] ''
+    run ${pkgs.python3}/bin/python3 -IB ${./scripts/install-agent-guards.py} "$HOME/.agents/goal-python"
+  '';
+
   home.file = lib.mkMerge [
     {
       ".agents/goal-python".source = "${pkgs.python3}/bin/python3";
       ".agents/goal-bookmark.py".source = ./scripts/goal-bookmark.py;
+      ".agents/hardline-guard.py".source = ./scripts/hardline-guard.py;
+      ".agents/skill-telemetry.py".source = ./scripts/skill-telemetry.py;
 
       # statusline script — must stay a real file (referenced by
       # settings.statusLine.command above); the module has no option for it.
