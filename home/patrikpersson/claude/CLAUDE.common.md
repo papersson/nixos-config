@@ -49,6 +49,12 @@ For open-ended research, use `grok-x` (`~/.agents/skills/grok-x/SKILL.md`) early
 
 Check original posts and evidence outside the browser. Count repeated claims once. Keep a lead if it changes a decision or suggests a useful test, even on a familiar problem. Say when nothing qualifies.
 
+## Before building a new app
+
+As lead, use `requirements-engineering` to model the experience before you implement a new app or hand it to a builder. Sketch or reuse one moment that matters, from what brings the person there to what they can count on afterwards. What do they want to do or feel? How could the app keep every promise and still let them down?
+
+Carry that scene into the brief. Separate what the app must do from what you predict about the person. Say how to check the software, what to observe in use and what only the person can tell you. Say what remains untested. A few sentences can be enough. This adds no approval step.
+
 ## Working style
 
 - **Use the `decisions` skill before asking Patrik to choose.** Resolve routine calls independently. Also use it when feedback or a verified comparison reveals a new way to evaluate a choice, even after the decision is settled. Capture only the reusable pattern, never Patrik’s answer or private details.
