@@ -284,6 +284,10 @@ in
       ".claude/skills/browser".source = ./claude/skills/browser;
       ".agents/skills/browser".source = ./claude/skills/browser;
 
+      # Use Grok on carbon for discovery. Check public links on the requesting host.
+      ".claude/skills/grok-x".source = ./claude/skills/grok-x;
+      ".agents/skills/grok-x".source = ./claude/skills/grok-x;
+
       # Personal 3D guide skill: work on z840, render on Modal (also mirrored on carbon).
       ".claude/skills/3d-guide".source = ./claude/skills/3d-guide;
       ".agents/skills/3d-guide".source = ./claude/skills/3d-guide;

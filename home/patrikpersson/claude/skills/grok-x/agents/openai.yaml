@@ -1,0 +1,4 @@
+interface:
+  display_name: "Grok X search"
+  short_description: "Find public posts with Grok and check the originals"
+  default_prompt: "Use $grok-x to find first-hand reports on X about this public topic and verify the evidence behind them."
