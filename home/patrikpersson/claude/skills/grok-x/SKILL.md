@@ -33,17 +33,25 @@ Use Grok for discovery. Do the reading and verification outside the browser.
    the live personal profile. Keep **one connection** throughout. If Chrome
    asks **Allow remote debugging?**, leave that decision to Patrik.
 2. Use `list_pages`, then `new_page` at [Grok](https://grok.com/) with
-   `background: true` or the connector's background-only mode. Address only
-   the new page by ID. Never bring it forward, change the active tab or reuse
-   a chat. If background operation is unavailable, stop before opening a tab.
-3. Check **Settings → Usage** for included chat capacity and no risk of overage.
+   `background: true` or the connector's background-only mode. If neither
+   is available, stop before opening a tab. The number starting the new
+   Grok row under **Pages** is the page ID. If unclear, compare against
+   the original list in this connection. Use only that new page ID. Never
+   bring it forward, switch the user's tab or reuse a chat.
+3. Chrome DevTools marks its own target `[selected]` and can emulate focus
+   on background pages. That label, `document.hasFocus()` and `document.hidden`
+   cannot establish takeover. Check the URL and blank composer.
+   Stop on an unexpected draft, navigation, user activity or unclear ownership.
+   A separate **Dismiss cookie notice** button can close a banner. Leave
+   consent choices to the user.
+4. Check **Settings → Usage** for included chat capacity and no risk of overage.
    Start a blank **Private Chat** and confirm the private indicator before
    sending. Leave unrelated tabs, history and account settings alone.
-4. Ask once. Wait for the answer to finish. Note any visible X search or thread
+5. Ask once. Wait for the answer to finish. Note any visible X search or thread
    read, whether web search also ran, and the original status links in both
    the answer and its citations. A fluent answer or a source count alone
    is insufficient. Report missing X evidence honestly.
-5. Use `close_page` only for your own tab while still connected, including on
+6. Use `close_page` only for your own tab while still connected, including on
    error. Never close Chrome or issue a browser-wide close. If the user takes
    over, a window disappears or the connection drops, stop. Report the last
    confirmed step and any tab left open. Do not reconnect or recreate it.
