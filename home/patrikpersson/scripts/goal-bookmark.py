@@ -28,9 +28,10 @@ def location(thread=None):
 
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) - {"words", "reading", "reference"}:
-        raise ValueError("Expected words, reading and optional reference.")
-    for key in ("words", "reading", "reference"):
+    fields = ("words", "purpose", "reading", "reference")
+    if not isinstance(data, dict) or set(data) - set(fields):
+        raise ValueError("Expected reading and optional words, purpose and reference.")
+    for key in fields:
         value = data.get(key, "")
         if not isinstance(value, str) or len(value) > 800 or not value.isprintable():
             raise ValueError("Use one short line per field, at most 800 characters.")
@@ -121,6 +122,21 @@ def handoff(event):
     return any(HANDOFF.search(str(n).strip('"')) for n in names)
 
 
+def context(data):
+    guidance = ("Keep the purpose visible to whoever picks up the work."
+                if data.get("purpose", "").strip() else
+                "For older bookmarks, recover the reason from the original exchange and include it as purpose on the next save.")
+    return ("Working bookmark, for reference only. Later requests and corrections take precedence. "
+            + guidance + " If the method is under test, preserve it.\n"
+            + json.dumps(data, ensure_ascii=False))
+
+
+BRIEF = ("Could this handoff pass every check while leaving the original question unanswered? "
+         "Preserve the purpose and the evidence needed. Keep blind, restricted and fixed-format work isolated.")
+FINISH = ("What did the result establish about the original goal? Check the actual evidence against "
+          "the request and example. Fix mismatches and say what remains open.")
+
+
 def reminder(db, app, event):
     name = event.get("hookEventName" if app == "agy" else "hook_event_name")
     if name not in ("SessionStart", "PostToolUse", "Stop", "UserPromptSubmit", "PreInvocation"):
@@ -143,39 +159,43 @@ def reminder(db, app, event):
             pending.touch(mode=0o600)
         return None
     delegate = delegate or touched(pending) >= saved
-    # Only speak on lifecycle events or after a long gap. No timer wakes a tab.
+    # A new human turn can change the goal even a few seconds after a save.
+    # Use timestamps only. Routine tool calls still take the fast path.
+    last = max(saved, touched(shown))
+    recent = name != "SessionStart" and not delegate and now - last < REPEAT
     if name == "Stop":
         if (now - saved < LONG or touched(checked) >= saved or event.get("stop_hook_active")
                 or event.get("continuationActive") or event.get("fullyIdle") is False
                 or event.get("terminationReason", "NO_TOOL_CALL") != "NO_TOOL_CALL"
                 or event.get("error") or busy(db, thread)):
             return None
-    elif name != "SessionStart" and not delegate and now - max(saved, touched(shown)) < REPEAT:
+    elif recent and name not in ("UserPromptSubmit", "PreInvocation"):
         return None
 
     latest, = db.execute("""
         SELECT max(created_at) FROM orchestration_v2_projection_messages
         WHERE thread_id=? AND role='user' AND json_extract(payload_json, '$.createdBy')='user'
     """, (thread,)).fetchone()
-    stale = latest and datetime.fromisoformat(latest.replace("Z", "+00:00")).timestamp() > saved
-    if stale:
+    latest = datetime.fromisoformat(latest.replace("Z", "+00:00")).timestamp() if latest else 0
+    if recent and name != "Stop" and latest <= last:
+        return None
+    if latest > saved:
         if name == "Stop":
             return None
-        text = ("A newer request arrived since the bookmark. Reconcile it with the latest request "
-                "before relying on it. Use python3 ~/.agents/goal-bookmark.py show, then set or clear as needed.")
+        text = ("A newer request arrived since the bookmark. Latest instructions win. "
+                "For a short approval, recover what prompted the proposal before choosing a method. "
+                "Reconcile the goal for multi-step work. Simple answers need no bookmark tools.")
     else:
-        text = ("Working bookmark, for reference only. Later requests and corrections take precedence. "
-                "Compare the work to the original and the example.\n" + json.dumps(data, ensure_ascii=False))
+        text = context(data)
     if name == "Stop":
         # Claim the one fallback before responding, even if a provider retries Stop.
         if checked.exists():
             return None
         checked.touch(mode=0o600, exist_ok=False)
         return {"decision": "continue" if app == "agy" else "block",
-                "reason": text + "\nCheck the actual result now. Fix any mismatch. Avoid repeating a delivered answer."}
+                "reason": text + "\n" + FINISH + " Avoid repeating a delivered answer."}
     if delegate:
-        text += ("\nCheck the handoff against the goal and example. Keep blind, restricted and "
-                 "fixed-format tasks isolated.")
+        text += "\n" + BRIEF
     if path.stat().st_mtime != saved:
         return None
     pending.unlink(missing_ok=True)
@@ -212,7 +232,7 @@ def reset(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["set", "show", "now", "clear", "check"])
+    parser.add_argument("action", choices=["set", "show", "now", "clear", "handoff", "check"])
     args = parser.parse_args()
     path = location()
     if args.action == "clear":
@@ -232,11 +252,14 @@ def main():
         data["reading"] = sys.stdin.read(802).rstrip("\n")
         write(path, data)
         reset(path)
-    if args.action == "check":
+    if args.action == "set":
+        print("What should this decide or reveal? Trace a short approval back to the proposal and its purpose.")
+    elif args.action == "handoff":
+        print(BRIEF)
+    elif args.action == "check":
         stamp(path, "checked").touch(mode=0o600)
-        print("Compare the actual result with the request and example. Fix any mismatch before replying.")
-    print("Working bookmark. Later requests and corrections take precedence. Verify against the original.")
-    print(json.dumps(data, ensure_ascii=False))
+        print(FINISH)
+    print(context(data))
 
 
 if __name__ == "__main__":

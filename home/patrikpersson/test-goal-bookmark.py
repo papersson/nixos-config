@@ -5,6 +5,7 @@ import time
 import json
 import os
 from pathlib import Path
+from datetime import datetime, timezone
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ import unittest
 
 SCRIPT = Path(__file__).parent / "scripts/goal-bookmark.py"
 ENTRY = {"words": "Keep the whole page", "reading": "Create a poster.", "reference": "sample.pdf"}
+WHY = "Can the converter produce a usable page without manual repairs?"
 
 
 class Bookmark(unittest.TestCase):
@@ -37,6 +39,29 @@ class Bookmark(unittest.TestCase):
         self.assertNotIn(ENTRY["words"], self.cli("show"))
         self.cli("clear")
         self.assertIn("No saved", self.cli("show"))
+
+    def test_purpose_survives_a_new_step_but_not_a_new_goal(self):
+        record = dict(ENTRY, purpose=WHY)
+        self.cli("set", data=json.dumps(record))
+        update = self.cli("now", data="Inspect the first export.")
+        self.assertEqual(json.loads(update.splitlines()[-1]),
+                         dict(record, reading="Inspect the first export."))
+        for action in ("show", "handoff", "check"):
+            message = self.cli(action)
+            self.assertIn(WHY, message)
+            self.assertIn(ENTRY["words"], message)
+            self.assertIn(ENTRY["reference"], message)
+        self.cli("set", data=json.dumps(dict(ENTRY, purpose="Teach a reader to use the page.")))
+        self.assertNotIn(WHY, self.cli("check"))
+
+    def test_legacy_record_and_invalid_purpose(self):
+        self.cli("set", data=json.dumps(ENTRY))
+        self.assertIn("recover", self.cli("handoff").lower())
+        self.assertIn("unanswered", self.cli("handoff"))
+        self.assertIn("establish", self.cli("check"))
+        for bad in (False, None, "two\nlines", "x" * 801):
+            self.cli("set", data=json.dumps(dict(ENTRY, purpose=bad)), ok=False)
+        self.assertEqual(json.loads(self.cli("show").splitlines()[-1]), ENTRY)
 
     def test_isolation_and_permissions(self):
         self.cli("set", data=json.dumps(ENTRY))
@@ -138,6 +163,51 @@ class Hooks(unittest.TestCase):
         self.assertNotIn(ENTRY["words"], str(out))
         self.assertFalse(self.event("Stop"))
 
+    def test_recent_assent_withholds_previous_interpretation_on_all_providers(self):
+        for app, driver, kind in (("codex", "codex", "UserPromptSubmit"),
+                                  ("claude", "claudeAgent", "UserPromptSubmit"),
+                                  ("agy", "antigravity", "PreInvocation")):
+            with self.subTest(app=app):
+                self.sql("UPDATE orchestration_v2_projection_provider_threads SET driver=?", (driver,))
+                self.sql("DELETE FROM orchestration_v2_projection_messages")
+                self.cli("set", data=json.dumps(dict(ENTRY, purpose=WHY)))
+                self.age(12)
+                self.assertIn(WHY, str(self.event(app=app)))
+                os.utime(self.path.with_suffix(".shown"), (time.time()-7,)*2)
+                stamp = datetime.fromtimestamp(time.time()-2, timezone.utc).isoformat()
+                self.sql("INSERT INTO orchestration_v2_projection_messages VALUES (?,?,?,?)",
+                         ("one", "user", stamp, '{"createdBy":"agent"}'))
+                self.assertFalse(self.event(kind, app))
+                self.sql("INSERT INTO orchestration_v2_projection_messages VALUES (?,?,?,?)",
+                         ("one", "user", stamp, '{"createdBy":"user"}'))
+                out = str(self.event(kind, app))
+                self.assertIn("short approval", out)
+                self.assertIn("proposal", out)
+                self.assertNotIn(WHY, out)
+                self.assertFalse(self.event(kind, app))
+                self.cli("set", data='{"reading":"Latest choice", "purpose":"Measure readability"}')
+                self.assertIn("Measure readability", str(self.event(app=app)))
+
+    def test_purpose_in_handoff_and_stop_without_marking_it_done(self):
+        for app, driver, tool in (("codex", "codex", "mcp__t3__delegate_task"),
+                                  ("claude", "claudeAgent", "Agent"),
+                                  ("agy", "antigravity", "invoke_subagent")):
+            with self.subTest(app=app):
+                self.sql("UPDATE orchestration_v2_projection_provider_threads SET driver=?", (driver,))
+                self.cli("set", data=json.dumps(dict(ENTRY, purpose=WHY)))
+                self.assertIn("unanswered", self.cli("handoff"))
+                event = self.event("PostToolUse", app, tool_name=tool, toolCall={"name": tool})
+                if app == "agy":
+                    self.assertFalse(event)
+                    event = self.event("PreInvocation", app)
+                self.assertIn("handoff", str(event))
+                self.assertIn(WHY, str(event))
+                self.age(1250)
+                final = self.event("Stop", app)
+                self.assertIn("establish", final["reason"])
+                self.assertIn(WHY, final["reason"])
+                self.assertFalse(self.event("Stop", app))
+
     def test_once_only_stop_and_check(self):
         self.assertFalse(self.event("Stop"))
         self.age(1250)
@@ -169,6 +239,9 @@ class Hooks(unittest.TestCase):
         self.assertFalse(self.event("Stop", "agy"))
 
     def test_project_opt_out_and_missing_state(self):
+        self.env["FIND_HIDE"] = "restricted"
+        self.assertFalse(self.event())
+        self.env.pop("FIND_HIDE")
         key = hashlib.sha256(str(self.home / "Code/transcripts").encode()).hexdigest()
         file = self.home / ".local/state/transcripts/continuity" / (key + ".json")
         file.parent.mkdir(parents=True)
