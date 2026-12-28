@@ -8,6 +8,8 @@ even when running in bypassPermissions / full-access mode.
 Zero friction on ordinary autonomous work (nixos-rebuild, git, scratch cleanup,
 zfs list/snapshot, zpool status, tests). Runs in <25ms with stdlib only.
 """
+from __future__ import annotations
+
 import json
 import os
 from pathlib import Path

@@ -13,6 +13,8 @@ Features:
   listing live child subagents and active T3 workflow runs.
 - Hermes-style strict `&&`-only shell `receipts` extractor for verifying child test runs.
 """
+from __future__ import annotations
+
 import argparse
 from contextlib import closing
 from datetime import datetime

@@ -3,6 +3,8 @@
 Idempotent and preserves all existing hooks (including goal-bookmark and continuity hooks).
 Claude Code hooks are declared directly in home/patrikpersson/claude.nix.
 """
+from __future__ import annotations
+
 import json
 from pathlib import Path
 import shlex
