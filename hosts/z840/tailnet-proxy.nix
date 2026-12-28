@@ -35,6 +35,7 @@ let
     "manual.papersson.com" = "/tank/manual/site";
     "library.papersson.com" = "/tank/library/site";
     "products.papersson.com" = "/tank/products/site";
+    "craftwell.papersson.com" = "/tank/products/craftwell";
   };
 in
 {

@@ -140,10 +140,12 @@ Datasets (`zfs list -r tank`):
   by `patrikpersson`, world-readable for Caddy. Created with
   `zfs create -o mountpoint=legacy tank/library`; same snapshots as the archive.
   `/tank/library/README.md` says how to add a book.
-- `tank/products` holds private product demos. Caddy serves only `site/`
-  at `https://products.papersson.com` over Tailscale. Install finished
-  files there with mode 0640 and group `caddy`. Keep source material
-  outside the served tree. Created with `zfs create -o mountpoint=legacy
+- `tank/products` holds separate Tailscale sites. Caddy serves the product
+  list and marketing films from `site/` at `https://products.papersson.com`.
+  The Craftwell app lives in the sibling directory `craftwell/` at
+  `https://craftwell.papersson.com`. Install finished files with mode 0640
+  and group `caddy`. Keep source material outside both web roots.
+  Created with `zfs create -o mountpoint=legacy
   tank/products` and snapshotted like the archive.
 
 > **Gotcha — new dataset + its consumer in one rebuild.** If you `zfs

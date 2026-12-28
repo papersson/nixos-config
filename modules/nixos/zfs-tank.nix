@@ -130,9 +130,10 @@
     "d /tank/manual 0755 patrikpersson users -"
     # Digital books served at library.papersson.com; Caddy reads them.
     "d /tank/library 0755 patrikpersson users -"
-    # Private product demos. Published files inherit the Caddy group.
+    # Separate roots for the marketing films and the Craftwell app.
     "d /tank/products 2750 patrikpersson caddy -"
     "d /tank/products/site 2750 patrikpersson caddy -"
+    "d /tank/products/craftwell 2750 patrikpersson caddy -"
   ];
 
   # Monthly scrubs catch silent bit-rot before it becomes data loss.
