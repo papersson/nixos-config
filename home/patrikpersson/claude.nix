@@ -365,6 +365,9 @@ in
       ".claude/skills/browser".source = ./claude/skills/browser;
       ".agents/skills/browser".source = ./claude/skills/browser;
 
+      # Longer rules the shared AGENTS.md points to, at the same path on every host.
+      ".agents/reference".source = ./claude/reference;
+
       # Use Grok on carbon for discovery. Check public links on the requesting host.
       ".claude/skills/grok-x".source = ./claude/skills/grok-x;
       ".agents/skills/grok-x".source = ./claude/skills/grok-x;

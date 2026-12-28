@@ -1,11 +1,15 @@
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 
 let
-  globalRules = pkgs.writeText "AGENTS.md" (
-    builtins.readFile ./claude/CLAUDE.t14.md
+  # Antigravity silently cuts an instruction file at 24,000 bytes, so a longer one fails the build here.
+  rulesText = builtins.readFile ./claude/CLAUDE.t14.md
     + "\n"
-    + builtins.readFile ./claude/CLAUDE.common.md
-  );
+    + builtins.readFile ./claude/CLAUDE.common.md;
+  globalRules =
+    assert lib.assertMsg (builtins.stringLength rulesText <= 20000)
+      "the shared AGENTS.md is ${toString (builtins.stringLength rulesText)} bytes; keep it under 20,000 and move detail to claude/reference/";
+    assert lib.assertMsg (lib.hasSuffix "End of the shared rules: global-rules-complete\n" rulesText) "the shared AGENTS.md must end with its end marker";
+    pkgs.writeText "AGENTS.md" rulesText;
 in
 {
   imports = [ ./palette.nix ./nvim.nix ./hyprland.nix ./theming.nix ./desktop-shell.nix ./claude.nix ./codex.nix ];
