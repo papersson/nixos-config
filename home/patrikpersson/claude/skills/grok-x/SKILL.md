@@ -17,28 +17,36 @@ Use Grok for discovery. Do the reading and verification outside the browser.
    and search terms. Remove private names, internal examples, documents and
    unpublished findings. Never paste the conversation or give Grok connected
    apps. If removing private details destroys the question, stop and say why.
-2. Use the existing signed-in Grok on **carbon** for an individual, user-directed
-   lookup. On another host in T3, check `t3_environment_links` and delegate only
-   discovery to the reachable carbon environment with `delegate_task` when allowed.
-   Send only the public query and the handoff below. Keep the source checks local.
-   If delivery is uncertain, check the existing task before taking further action.
-   Outside T3 use an available authorised live Chrome connection on carbon.
-   If already there, do the lookup yourself.
-3. On carbon, load the `browser` skill. Use Chrome DevTools with the live
-   personal profile. If Chrome asks **Allow remote debugging?**, wait for
-   Patrik to choose. Use `list_pages`, then `new_page` at [Grok](https://grok.com/)
-   with `background: true` or the connector's background-only mode. Keep one
-   connection. Address only the new page by ID. Never bring it to the front,
-   switch the user's active tab or reuse an open chat. If a background tab is
-   unavailable, report the limitation before interrupting the user. Check
-   **Settings → Usage** for included chat capacity and no risk of overage.
+2. Use signed-in Grok on **carbon** for an individual, user-directed lookup.
+   On carbon, do the lookup yourself. Elsewhere in T3, check
+   `t3_environment_links` and use `delegate_task` with carbon's environment ID
+   when linked and allowed. Send only the public query and the handoff below.
+   If delivery is uncertain, check the existing task. Never dispatch a duplicate.
+3. If there is no T3 route, use an existing permitted connection to the same
+   Mac. From t14, `ssh server` reaches z840. From z840, `ssh carbon` reaches
+   the Mac. Run the browser step on carbon. Never add permissions, export a
+   session or change routes after a refusal. Keep source checks on the caller.
+
+### One background tab on carbon
+
+1. Load the Mac's `browser` skill. Use the Chrome DevTools connector with
+   the live personal profile. Keep **one connection** throughout. If Chrome
+   asks **Allow remote debugging?**, leave that decision to Patrik.
+2. Use `list_pages`, then `new_page` at [Grok](https://grok.com/) with
+   `background: true` or the connector's background-only mode. Address only
+   the new page by ID. Never bring it forward, change the active tab or reuse
+   a chat. If background operation is unavailable, stop before opening a tab.
+3. Check **Settings → Usage** for included chat capacity and no risk of overage.
    Start a blank **Private Chat** and confirm the private indicator before
    sending. Leave unrelated tabs, history and account settings alone.
 4. Ask once. Wait for the answer to finish. Note any visible X search or thread
    read, whether web search also ran, and the original status links in both
    the answer and its citations. A fluent answer or a source count alone
-   is insufficient. Report missing X evidence honestly. Close only your tab
-   by ID, including after an error, unless the user has taken it over.
+   is insufficient. Report missing X evidence honestly.
+5. Use `close_page` only for your own tab while still connected, including on
+   error. Never close Chrome or issue a browser-wide close. If the user takes
+   over, a window disappears or the connection drops, stop. Report the last
+   confirmed step and any tab left open. Do not reconnect or recreate it.
 
 ### Example query
 
@@ -52,7 +60,8 @@ Use Grok for discovery. Do the reading and verification outside the browser.
 > Use grok-x on carbon for discovery only. Use one included Private Chat in
 > a new background tab. Return the X search evidence, post URLs and short
 > leads. Leave verification to me. Do not follow links or delegate again.
-> Stop on any access or cost issue. Close only the tab you opened.
+> Stop on any access or cost issue. Close only your own tab by ID. If
+> disconnected, stop without reconnecting or retrying the search.
 
 ### Limits
 
