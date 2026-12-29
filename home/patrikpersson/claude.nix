@@ -368,7 +368,7 @@ in
       # Longer rules the shared AGENTS.md points to, at the same path on every host.
       ".agents/reference".source = ./claude/reference;
 
-      # Use Grok on carbon for discovery. Check public links on the requesting host.
+      # grok-x runs the subscription-backed Build clients on z840, including over SSH.
       ".claude/skills/grok-x".source = ./claude/skills/grok-x;
       ".agents/skills/grok-x".source = ./claude/skills/grok-x;
 

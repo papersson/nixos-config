@@ -701,6 +701,7 @@ in
   };
 
   home.packages = with pkgs; [
+    (pkgs.callPackage ../../pkgs/grok-x { })
     (writeTextFile {
       name = "atuin-recall";
       destination = "/bin/atuin-recall";
