@@ -10,11 +10,13 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import sys
 import unittest
 from unittest.mock import patch
 
 from PIL import Image
 
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location(
     "host", Path(__file__).parent / "scripts" / "nano-banana-host.py"
 )
