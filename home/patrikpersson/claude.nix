@@ -37,6 +37,7 @@ let
     "ui"
     "digital-textbook"
     "requirements-engineering"
+    "nano-banana"
   ];
 
   # Materializes runtime Claude Code plugin skills into ~/.agents/.materialized/
