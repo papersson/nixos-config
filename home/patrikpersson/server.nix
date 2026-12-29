@@ -357,6 +357,12 @@ in
     "Bash(agy --model:*)"
   ];
 
+  # One Nano Banana request on stdin per SSH connection from a laptop.
+  home.file.".local/bin/nano-banana-host" = {
+    source = ./scripts/nano-banana-host.py;
+    executable = true;
+  };
+
   # movie-server — z840-only skill: add movies/shows and babysit downloads via
   # the *arr APIs (uses media-queue / media-watch / arr-apikey from
   # hosts/z840). Lives here rather than papershop because it's host-specific.
