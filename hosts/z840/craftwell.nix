@@ -1,17 +1,12 @@
 { config, pkgs, ... }:
 
-# Only the voice routes go to this service. The standalone app works even if
-# the relay is stopped. Keep the executable release and mutable allowance
-# outside the web root, and never initialize a new trial at boot.
+# Caddy exposes only the voice routes. The private page and the relay
+# must agree on who transcribes before the relay accepts any audio.
 let
   root = "/var/lib/craftwell";
   guide = "/var/lib/craftwell-guide";
   python = pkgs.python3.withPackages (ps: [ ps.aiohttp ps.pillow ]);
   key = config.sops.secrets."craftwell/elevenlabs".path;
-  model = pkgs.fetchurl {
-    url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en-q5_1.bin";
-    sha256 = "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f";
-  };
 in
 {
   sops.secrets."craftwell/elevenlabs" = {
@@ -87,16 +82,14 @@ in
     after = [ "network.target" ];
     unitConfig.ConditionPathExists = [
       "${root}/app/live_voice.py"
-      "${root}/state/trial.sqlite3"
+      "${root}/app/Craftwell.html"
     ];
-    path = [ pkgs.ffmpeg pkgs.whisper-cpp ];
-    environment.LIVE_WHISPER_MODEL = model;
     serviceConfig = {
       User = "craftwell";
       Group = "craftwell";
       WorkingDirectory = "${root}/app";
       LoadCredential = "elevenlabs:${key}";
-      ExecStart = "${python}/bin/python -B ${root}/app/live_voice.py ${root}/app/Craftwell.html --origin https://craftwell.papersson.com --port 8098 --local-hearing --key-file %d/elevenlabs --state ${root}/state/trial.sqlite3";
+      ExecStart = "${python}/bin/python -B ${root}/app/live_voice.py ${root}/app/Craftwell.html --origin https://craftwell.papersson.com --port 8098 --key-file %d/elevenlabs";
       Restart = "on-failure";
       RestartSec = 5;
       UMask = "0077";
@@ -105,7 +98,6 @@ in
       PrivateDevices = true;
       ProtectHome = true;
       ProtectSystem = "strict";
-      ReadWritePaths = [ "${root}/state" ];
       LimitCORE = 0;
       TimeoutStopSec = 10;
     };
