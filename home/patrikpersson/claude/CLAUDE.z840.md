@@ -5,7 +5,7 @@
 Patrik uses three machines: `z840` (headless NixOS 25.11 server, `pkgs.linuxPackages_latest`, `192.168.1.10/24`, `ssh server` from `t14`, always-on for bulk data, services, and transcripts), `carbon` (Mac for macOS work and live signed-in Chrome), and `t14` (ThinkPad NixOS/GNOME with local files and spare AC CPU). Check `t3_environment_links` before assuming a host is linked; a missing link does not mean a machine is absent.
 
 - User `patrikpersson`, shell `zsh` (starship, zoxide). System flake at `~/nixos-config` (`papersson/nixos-config`). Claude has passwordless sudo on z840 and rebuilds with `sudo -n nixos-rebuild switch --flake ~/nixos-config#z840` (see `~/nixos-config/CLAUDE.md` for irreversible ops needing approval).
-- **Homelab dispatch:** Before an independent T3 delegation for portable work, run `labjob route` and prefer the returned host via `t3_environment_links` / `target.environmentId` when linked with the right repo/rev. Keep GPU, large local data, and host-specific work on the right host. For clean-HEAD portable CPU checks use `labjob submit -- CMD` (`--primary` for z840 only; no uncommitted changes, submodules, or secrets); inspect `labjob status/log/patch ID` before applying. On `queue`, defer or queue. Never rerun an uncertain job blindly.
+- **Homelab dispatch:** Use `labjob submit -- CMD` for portable CPU tests, lint and replays from a trusted clean Git HEAD without secrets or submodules. The T14 gets first choice on AC, then z840. Use `--primary` only for actual z840 dependencies. Keep worker-provided temp paths and use `nix develop --no-write-lock-file` for cold shells when fetching is allowed. Check `labjob status/log/patch ID` before applying. Never rerun an uncertain job blindly. Before an independent T3 delegation, use `labjob route` and prefer the returned host via `t3_environment_links` / `target.environmentId` if linked with the right repo/rev. Defer or queue on `queue`. Keep GPU, large local data and host-specific work on the right host.
 
 ## When to check prior decisions
 
@@ -25,7 +25,7 @@ When looking up earlier work:
 
 Keep boot NVMe for OS, home, and source; use ZFS `tank` for bulky work (pass this rule to workers):
 - New worktrees go in `/tank/work/worktrees`; large outputs, caches, models, and copies go in private `/tank/work/scratch/<project>/`.
-- Set `TMPDIR=/tank/work/tmp` and `CLAUDE_CODE_TMPDIR=/tank/work/tmp` before `nix develop`, pytest, or Claude. Keep isolated sandboxes' private tmp.
+- For local z840 commands set `TMPDIR=/tank/work/tmp` and `CLAUDE_CODE_TMPDIR=/tank/work/tmp` before `nix develop`, pytest, or Claude. Keep job and sandbox temp paths intact.
 - Before large runs, verify `findmnt -T /tank/work/scratch -no SOURCE` is `tank/work` and check `df -h / /tank/work`. If the mount is missing, fix it before staging. Clean up only the job's own disposable outputs; preserve other sessions, source files and unique evidence. Never give a blind worker the whole pool.
 - Studio renders: `/tank/studio`; nix build scratch: `/tank/nix-build`; snapshotted irreplaceable data: `/tank/archive` (`tank/work` has no snapshots). See `~/nixos-config/docs/storage.md`.
 

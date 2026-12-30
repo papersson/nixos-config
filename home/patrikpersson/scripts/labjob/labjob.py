@@ -41,7 +41,9 @@ def available(p, node, count):
                 and p['disk_gib'] >= 10 and count < (4 if node=='z840' else 1))
 
 def choose(stats, counts, primary):
-    for n in (['z840'] if primary else ['z840','t14']):
+    # Reserve the laptop's single slot for portable work. A burst can still
+    # fill the server's four slots. An explicit host constraint always wins.
+    for n in (['z840'] if primary else ['t14','z840']):
         if available(stats[n], n, counts[n]):
             return n
 
@@ -113,8 +115,11 @@ def stats():
 
 def tick():
     import fcntl
-    lock=(JOBS/'lock').open('w')
-    fcntl.flock(lock,fcntl.LOCK_EX)
+    with (JOBS/'lock').open('w') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        dispatch()
+
+def dispatch():
     counts={'z840':0,'t14':0}
     queue=[]
     for p in JOBS.glob('*/state.json'):

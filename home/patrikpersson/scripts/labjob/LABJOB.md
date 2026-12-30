@@ -4,7 +4,15 @@ Run `labjob capacity` or `labjob route` on carbon or z840. For portable CPU chec
 
 Each job uses git archive HEAD (256 MiB limit) and a synthetic baseline commit. No Git history, submodule contents, untracked data or dependency directories are copied unless included in that archive. Use only trusted commands and repositories. Jobs have the normal user's access to files, programs and network. Keep secrets out of arguments and source. No patches are applied automatically.
 
-The Z840 user timer checks every 15 seconds. The Z840 takes four concurrent jobs. Overflow goes to one plugged-in T14 worker with a 16 GiB memory cap and eight CPUs of CPU time. The dispatcher checks 10-second CPU and memory pressure, free disk and available memory. T3 environment selection by agents uses the recommendation at launch and requires pairing and an appropriate project. Native T3 tasks do not reserve queue slots. No running work migrates. Z840 must be reachable.
+The Z840 user timer checks every 15 seconds. The first portable job goes to the T14 when it is on AC, available and below the pressure limits. Its single slot allows 16 GiB of memory and eight CPUs of CPU time. Z840 has four slots for other work. If the T14 is offline, busy or on battery, portable jobs can still start on Z840. When neither host has room, the job waits. A job pinned with `--primary` always waits for Z840. The dispatcher checks 10-second CPU and memory pressure, free disk and available memory. Z840 must be reachable.
+
+## What goes where
+
+Use the default for a portable test suite, linter or CPU replay. Reserve `--primary` for jobs that need something on Z840, such as a local service or a large dataset. Each worker supplies private `TMPDIR` and `CLAUDE_CODE_TMPDIR` directories outside the checkout. Use those variables in shell commands. For compatibility the T14 worker translates leading `env TMPDIR=/tank/work/tmp` and `env CLAUDE_CODE_TMPDIR=/tank/work/tmp` assignments. It leaves shell scripts and other command arguments untouched.
+
+The two hosts have separate Nix stores. For a trusted project with a locked flake, start with `labjob submit -- nix develop --no-write-lock-file -c COMMAND` when fetching its dependencies is allowed. Check the worker and exit code with `labjob status ID`. Use `--offline` only with the required inputs already on that worker. The queue never makes an offline request fetch dependencies. If tests require files readable only by the owner, set `umask 077` **inside** the development shell.
+
+For T3 delegations, `labjob route` is advice at launch. Check the linked environment and the project revision. Native T3 tasks do not reserve queue slots. No running work migrates.
 
 ## Deployment
 

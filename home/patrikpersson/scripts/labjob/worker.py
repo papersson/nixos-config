@@ -6,11 +6,26 @@ import socket
 import subprocess
 import sys
 import tarfile
+import tempfile
 from datetime import datetime, timezone
 
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def portable_argv(argv, tmp):
+    """Translate only leading env assignments copied from the server."""
+    if Path(argv[0]).name != "env":
+        return argv
+    words = argv.copy()
+    for i, word in enumerate(words[1:], 1):
+        name, sep, value = word.partition("=")
+        if not sep or name.startswith("-"):
+            break
+        if name in ("TMPDIR", "CLAUDE_CODE_TMPDIR") and value == "/tank/work/tmp":
+            words[i] = f"{name}={tmp}"
+    return words
 
 
 def unpack(archive, work):
@@ -66,8 +81,15 @@ def execute(job, result, log):
         "commit", "--quiet", "--allow-empty", "-m", "Source snapshot")
     baseline = git("rev-parse", "HEAD", output=subprocess.PIPE).stdout.decode().strip()
 
-    proc = subprocess.run(argv, cwd=work, stdin=subprocess.DEVNULL,
-                          stdout=log, stderr=subprocess.STDOUT, env=env)
+    # Keep temporary files outside the checkout and its returned patch.
+    host = result["hostname"].split(".")[0]
+    base = Path("/tank/work/tmp") if host == "z840" else job
+    with tempfile.TemporaryDirectory(prefix="labjob-", dir=base) as tmp:
+        env.update(TMPDIR=tmp, CLAUDE_CODE_TMPDIR=tmp)
+        if host == "t14":
+            argv = portable_argv(argv, tmp)
+        proc = subprocess.run(argv, cwd=work, stdin=subprocess.DEVNULL,
+                              stdout=log, stderr=subprocess.STDOUT, env=env)
     code = proc.returncode
     result["exit_code"] = code if code >= 0 else 128 - code
     if code:
