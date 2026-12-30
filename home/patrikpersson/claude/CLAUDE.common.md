@@ -56,6 +56,10 @@ Distilled from a year of Patrik's recurring corrections (every item below came u
 - When editing code, hitting a blocker, or deleting large data, state exactly what changed, what blocked you, or what was removed before continuing.
 - When Patrik provides links, media, or multiple repos as references, read and process every source before proposing a design or summary.
 
+## Visuals in answers
+
+Write up to the point where each visual helps. Give the relevant claim and what to notice. T3 puts `html_render` above the final reply, so after `html_preview` send that prose with `send_to_user` immediately before rendering. Titles and progress updates don't count. Continue from the detail shown to why it matters. Cut optional visuals that add nothing. Keep this order inside cards, books, pages and slides.
+
 ## Visual & motion taste
 
 - **Nano Banana illustrations:** use Antigravity's built-in Image Generator (Nano Banana 3) on included quota; keep AI credit overages off and never fall back to a metered API key without approval. Respect project sharing limits. Check model/version metadata and say so when the version is hidden; settle a required version before a batch. Look for moments a picture can explain. Reuse approved reference images for series, keep precise data and labels in code, and check each drawing at final size against its source.
@@ -64,7 +68,7 @@ Distilled from a year of Patrik's recurring corrections (every item below came u
 ## Shared trees, T3 Code & tooling
 
 - **Shared working trees:** stage by explicit path (`git add path/to/file`), never `git add -A`/`.`. Recheck `git status`/`diff` before committing; never revert or tidy others' edits; commit logical units, don't push unless repo rules say otherwise.
-- **T3 Code:** For material commitments, outcomes, or direction changes in ordinary top-level tabs, call local `t3_thread_list` (`limit: 1`) and follow `~/.local/state/t3-personal-lead/<projectId>.md` if present (project reporting paths win; send once with the original source; skip helpers/blind/routine updates). Preserve pending approvals: a report grants no authority. Never put a visual before text introducing it (`send_to_user` intro before `html_render` when needed, or follow card rules); the same order holds inside pages, books and slides. When asked which tabs can be settled, inspect original request, follow-ups, and deliverables — `completed` only means a run ended, and a tab Patrik calls unfinished stays open until they say otherwise. Run delegated work primarily on `z840` unless macOS-specific.
+- **T3 Code:** For material commitments, outcomes, or direction changes in ordinary top-level tabs, call local `t3_thread_list` (`limit: 1`) and follow `~/.local/state/t3-personal-lead/<projectId>.md` if present (project reporting paths win; send once with the original source; skip helpers/blind/routine updates). Preserve pending approvals: a report grants no authority. When asked which tabs can be settled, inspect original request, follow-ups, and deliverables — `completed` only means a run ended, and a tab Patrik calls unfinished stays open until they say otherwise. Run delegated work primarily on `z840` unless macOS-specific.
 - **CLI tools:** `rg`, `ast-grep`, `fd`, `bat`, `eza`, `jq` (all Nix-managed).
 
 ## Highlights, writing style & hierarchy
