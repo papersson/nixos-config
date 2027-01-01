@@ -77,8 +77,8 @@ def run(client, cwd, *args, timeout=30):
 def allowance(raw):
     data = json.loads(raw)
     if (data.get("status") != "ok" or data.get("partialFailure") is not None
-            or data.get("plan") != "Plus" or data.get("period") != "weekly"):
-        raise Stop("Could not confirm the weekly Plus allowance.")
+            or data.get("plan") not in ("Plus", "Premium") or data.get("period") != "weekly"):
+        raise Stop("Could not confirm a weekly Plus or Premium allowance.")
     used = data.get("usedPercent")
     if type(used) not in (int, float) or not 0 <= used <= 100:
         raise Stop("Unknown weekly usage.")

@@ -49,11 +49,13 @@ QUERY
 
 ### Limits and failures
 
-Use the included Plus allowance freely. Search again to check an objection,
+Use the included Plus or Premium allowance freely. Search again to check an objection,
 look for a replication or follow a promising reply. No per-query approval
 is needed. Standalone Build searches in an empty directory. Unified Build
 checks the weekly allowance shared with chat and other coding sessions.
-`grok-x --check` checks both logins and usage without a model call.
+`grok-x --check` checks both logins and reports the plan, weekly usage,
+reset time and extra spend without a model call. The wrapper stops at
+100% usage. Billing settings control overages if a search crosses the limit.
 
 On a failed or uncertain send, stop. Do not retry, open Chrome, change
 accounts or substitute web search. Report missing evidence. If only some

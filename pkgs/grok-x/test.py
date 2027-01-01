@@ -87,8 +87,18 @@ class GrokX(unittest.TestCase):
             with self.subTest(updates=updates), self.assertRaises(module.Stop):
                 module.parse_search(stream(events))
 
+    def test_weekly_plan_and_usage_are_reported_before_and_after_upgrade(self):
+        for plan in ("Plus", "Premium"):
+            with self.subTest(plan=plan):
+                self.assertEqual(module.allowance(json.dumps({**STATUS, "plan": plan})), {
+                    "plan": plan, "weekly_used_percent": 0.25,
+                    "reset": STATUS["resetsAt"], "extra_cents": 0,
+                })
+
     def test_no_search_if_meter_is_invalid_or_allowance_exhausted(self):
-        for update in ({"plan": "Free"}, {"period": "monthly"}, {"partialFailure": "failure"},
+        for update in ({"plan": "Free"}, {"plan": "Super"}, {"plan": "Ultra"}, {"plan": None},
+                       {"plan": "Premium", "period": "monthly"}, {"plan": "Premium", "usedPercent": 100},
+                       {"period": "monthly"}, {"partialFailure": "failure"},
                        {"status": "error"}, {"usedPercent": True}, {"usedPercent": -1},
                        {"usedPercent": 101}, {"usedPercent": 100}, {"usedPercent": None},
                        {"payAsYouGo": {}}, {"payAsYouGo": {"usedCents": -1}}):
@@ -146,7 +156,7 @@ class GrokX(unittest.TestCase):
             self.assertEqual(run.call_count, 1)
 
     def test_full_allowance_and_more_than_ten_originals(self):
-        for percent in (95, 99.9):
+        for plan, percent in (("Plus", 95), ("Plus", 99.9), ("Premium", 0), ("Premium", 99.9)):
             events = trace()
             urls = [f"https://x.com/A/status/{n}" for n in range(1, 13)]
             events[-1]["result"] = " ".join(urls + [urls[0].replace("/A/", "/a/")])
@@ -155,7 +165,8 @@ class GrokX(unittest.TestCase):
                 self.assertLessEqual(len(ids), 10)
                 rows = [json.dumps({"url": urls[int(i)-1], "handle_mismatch": []}) for i in ids]
                 return subprocess.CompletedProcess(cmd, 0, "\n".join(rows))
-            usage = json.dumps({**STATUS, "usedPercent": percent, "payAsYouGo": {"usedCents": 2}})
+            usage = json.dumps({**STATUS, "plan": plan, "usedPercent": percent,
+                                "payAsYouGo": {"usedCents": 2}})
             with patch.object(module, "run", side_effect=[usage, MODELS, json.dumps(CONFIG), stream(events)]), \
                  patch.object(subprocess, "run", side_effect=check) as verify, redirect_stdout(io.StringIO()) as out:
                 module.search("test", "/empty")
