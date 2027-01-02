@@ -1,8 +1,0 @@
-[Unit]
-Description=Check queued and running homelab jobs
-[Timer]
-OnStartupSec=10s
-OnUnitInactiveSec=15s
-AccuracySec=2s
-[Install]
-WantedBy=timers.target

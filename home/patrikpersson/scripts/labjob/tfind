@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Keep the query out of the SSH command line. The remote shell sees fixed code.
+set -euo pipefail
+case "${1-}" in
+  serve) [[ $# == 1 ]] || exit 2
+    exec ssh -T -oBatchMode=yes -oStrictHostKeyChecking=yes -oConnectTimeout=6 -oForwardAgent=no server 'exec tfind serve' ;;
+  -h|--help|find|read|exact|list|index|check|voice|earlier|verify|everything)
+    printf '%s\0' "$@" | ssh -T -oBatchMode=yes -oStrictHostKeyChecking=yes -oConnectTimeout=6 -oForwardAgent=no server \
+      'exec python3 -IB -c '\''import os,sys; a=sys.stdin.buffer.read().split(b"\0"); assert a[-1]==b"" and len(a)>1; os.execvp("tfind",["tfind",*map(os.fsdecode,a[:-1])])'\''' ;;
+  *) echo "Use tfind --help. Manage the archive on z840." >&2; exit 2 ;;
+esac

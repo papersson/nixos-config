@@ -31,7 +31,7 @@ let
   ];
 in
 {
-  imports = [ ./nvim.nix ./claude.nix ./codex.nix ];
+  imports = [ ./nvim.nix ./claude.nix ./codex.nix ./labjob.nix ];
 
   home.username = "patrikpersson";
   home.homeDirectory = "/home/patrikpersson";

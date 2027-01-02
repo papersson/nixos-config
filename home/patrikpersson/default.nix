@@ -12,7 +12,7 @@ let
     pkgs.writeText "AGENTS.md" rulesText;
 in
 {
-  imports = [ ./palette.nix ./nvim.nix ./hyprland.nix ./theming.nix ./desktop-shell.nix ./claude.nix ./codex.nix ];
+  imports = [ ./palette.nix ./nvim.nix ./hyprland.nix ./theming.nix ./desktop-shell.nix ./claude.nix ./codex.nix ./labjob.nix ];
 
   home.username = "patrikpersson";
   home.homeDirectory = "/home/patrikpersson";
